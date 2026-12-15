@@ -1,0 +1,9 @@
+University: [ITMO University](https://itmo.ru/ru/)<br />
+Faculty: [FICT](https://fict.itmo.ru)<br />
+Course: Organization and management of cloud infrastructure<br />
+Year: 2026/2027<br />
+Group: K3421<br />
+Author: Stafeev Ivan Alekseevich
+
+Labs:
+1. [Проектирование сетевой архитектуры облака (VPC, балансировщики, связность)](./lab1)
