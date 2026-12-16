@@ -1,0 +1,12 @@
+flowchart LR
+    I(("Интернет")) -->|"443, 80→301"| ALB["sg-alb"]
+    ALB -->|"3000"| WEB["sg-web"]
+    ALB -->|"8080"| API["sg-api"]
+    API -->|"5432"| PG[("sg-postgres")]
+    API -->|"6379"| R[("sg-redis")]
+    API -->|"8090"| AI["sg-ai"]
+    API -->|"8091"| N["sg-notify"]
+    API -->|"443 через Endpoint"| S3[("Object Storage:<br/>файлы")]
+    AI -->|"443 через NAT своей AZ"| M["AI-модель в РФ"]
+    N -->|"587 через NAT своей AZ"| P["Почтовый сервис"]
+    PG -->|"443 через Endpoint"| B[("Object Storage:<br/>бэкапы")]

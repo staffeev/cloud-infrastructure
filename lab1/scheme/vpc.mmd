@@ -1,0 +1,52 @@
+flowchart TB
+    U(("Пользователи")) -->|"HTTPS :443"| IGW["Internet Gateway"]
+
+    subgraph VPC["VPC crm-prod · 10.120.0.0/16"]
+      ALB["ALB · L7 · узлы в 3 public-подсетях<br/>/api, /api/* → tg-api :8080<br/>остальное → tg-web :3000"]
+
+      subgraph A["AZ-a · 10.120.0.0/18"]
+        PA["public-a · 10.120.0.0/24<br/>узел ALB<br/>NAT-GW-a"]
+        AA["private-a · 10.120.16.0/20<br/>web :3000<br/>api :8080<br/>ai :8090<br/>notify :8091"]
+        DA[("data-a · 10.120.32.0/24<br/>PostgreSQL primary<br/>Redis primary")]
+        PA ~~~ AA
+        AA -->|"5432 / 6379<br/>только от api"| DA
+      end
+
+      subgraph B["AZ-b · 10.120.64.0/18"]
+        PB["public-b · 10.120.64.0/24<br/>узел ALB<br/>NAT-GW-b"]
+        AB["private-b · 10.120.80.0/20<br/>web :3000<br/>api :8080<br/>ai :8090<br/>notify :8091"]
+        DB[("data-b · 10.120.96.0/24<br/>PostgreSQL sync standby<br/>Redis replica")]
+        PB ~~~ AB
+        AB -->|"5432 / 6379<br/>только от api"| DB
+      end
+
+      subgraph C["AZ-c · 10.120.128.0/18"]
+        PC["public-c · 10.120.128.0/24<br/>узел ALB<br/>NAT-GW-c"]
+        AC["private-c · 10.120.144.0/20<br/>web :3000<br/>api :8080<br/>ai :8090<br/>notify :8091"]
+        DC[("data-c · 10.120.160.0/24<br/>PostgreSQL async standby<br/>Redis replica")]
+        PC ~~~ AC
+        AC -->|"5432 / 6379<br/>только от api"| DC
+      end
+
+      ALB --> PA
+      ALB --> PB
+      ALB --> PC
+
+      EP["Gateway Endpoint<br/>Object Storage"]
+      VGW["VPN Gateway"]
+      DA --> EP
+      DB --> EP
+      DC --> EP
+      DC ~~~ VGW
+    end
+
+    IGW --> ALB
+    EP --> S3[("Object Storage<br/>файлы · бэкапы · flow logs<br/>отдельные бакеты")]
+    VGW <-.->|"основной: Direct Connect<br/>резерв: Site-to-Site VPN"| DCX["On-premise ЦОД<br/>(если появится)"]
+
+    classDef public fill:#dbeafe,stroke:#2563eb,color:#111827
+    classDef private fill:#dcfce7,stroke:#16a34a,color:#111827
+    classDef data fill:#fef3c7,stroke:#d97706,color:#111827
+    class PA,PB,PC,ALB public
+    class AA,AB,AC private
+    class DA,DB,DC data
