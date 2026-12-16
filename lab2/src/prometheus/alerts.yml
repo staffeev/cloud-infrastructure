@@ -1,0 +1,44 @@
+groups:
+  - name: volunteer-crm-api
+    rules:
+      # Более 10% ответов 5xx за последние 2 минуты.
+      - alert: CRMHighErrorRate
+        expr: |
+          (
+            sum(rate(crm_http_errors_total[2m]))
+            /
+            clamp_min(sum(rate(crm_http_requests_total[2m])), 0.001)
+          ) > 0.10
+        for: 10s
+        labels:
+          severity: critical
+          service: volunteer-crm-api
+        annotations:
+          summary: "Высокая доля ошибок API"
+          description: "Доля ответов 5xx превышает 10% за 2 минуты."
+
+      # Резкий поток: больше 5 запросов в секунду в среднем за минуту.
+      - alert: CRMRequestSpike
+        expr: sum(rate(crm_http_requests_total[1m])) > 5
+        for: 10s
+        labels:
+          severity: warning
+          service: volunteer-crm-api
+        annotations:
+          summary: "Всплеск запросов к CRM API"
+          description: "Интенсивность запросов превышает 5 RPS."
+
+      # p95 выше секунды: задержки заметны пользователям CRM.
+      - alert: CRMHighP95Latency
+        expr: |
+          histogram_quantile(
+            0.95,
+            sum by (le) (rate(crm_http_request_duration_seconds_bucket[2m]))
+          ) > 1
+        for: 10s
+        labels:
+          severity: warning
+          service: volunteer-crm-api
+        annotations:
+          summary: "Высокая задержка CRM API"
+          description: "p95 времени ответа превышает 1 секунду."

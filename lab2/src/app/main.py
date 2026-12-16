@@ -1,406 +1,228 @@
-from __future__ import annotations
-
 import asyncio
+import json
+import logging
+import os
 import random
+import time
 from datetime import datetime, timezone
+from logging.handlers import RotatingFileHandler
+from typing import Any
 
 import httpx
-from fastapi import FastAPI, HTTPException
-from fastapi.responses import HTMLResponse
+from fastapi import FastAPI, Request
+from fastapi.responses import HTMLResponse, Response
+from opentelemetry import trace
+from opentelemetry.exporter.otlp.proto.grpc.trace_exporter import OTLPSpanExporter
+from opentelemetry.sdk.resources import Resource
+from opentelemetry.sdk.trace import TracerProvider
+from opentelemetry.sdk.trace.export import BatchSpanProcessor
+from opentelemetry.trace import Status, StatusCode
+from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest
+from starlette.middleware.base import BaseHTTPMiddleware
+from starlette.responses import JSONResponse
+from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
+from opentelemetry.instrumentation.httpx import HTTPXClientInstrumentor
 
-import time
+SERVICE_NAME = os.getenv("OTEL_SERVICE_NAME", "volunteer-crm-api")
+LOG_PATH = os.getenv("LOG_PATH", "/var/log/crm/app.log")
 
-from fastapi import Request
+# OpenTelemetry: one service resource, OTLP export to Jaeger.
+provider = TracerProvider(resource=Resource.create({
+    "service.name": SERVICE_NAME,
+    "service.version": "1.0.0",
+    "deployment.environment": "lab",
+}))
+provider.add_span_processor(BatchSpanProcessor(OTLPSpanExporter(
+    endpoint=os.getenv("OTEL_EXPORTER_OTLP_ENDPOINT", "http://jaeger:4317"),
+    insecure=True,
+)))
+trace.set_tracer_provider(provider)
+tracer = trace.get_tracer(__name__)
+HTTPXClientInstrumentor().instrument()
 
-from .metrics import (
-    HTTP_REQUESTS,
-    HTTP_ERRORS,
-    HTTP_REQUEST_DURATION,
-    metrics_response,
+class JsonFormatter(logging.Formatter):
+    def format(self, record: logging.LogRecord) -> str:
+        span = trace.get_current_span()
+        ctx = span.get_span_context()
+        trace_id = f"{ctx.trace_id:032x}" if ctx and ctx.is_valid else None
+        payload: dict[str, Any] = {
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "level": record.levelname.lower(),
+            "message": record.getMessage(),
+            "service": SERVICE_NAME,
+            "trace_id": trace_id,
+        }
+        if hasattr(record, "event"):
+            payload["event"] = record.event
+        if record.exc_info:
+            payload["exception"] = self.formatException(record.exc_info)
+        return json.dumps(payload, ensure_ascii=False)
+
+logger = logging.getLogger("volunteer_crm")
+logger.setLevel(logging.INFO)
+logger.handlers.clear()
+formatter = JsonFormatter()
+stream = logging.StreamHandler()
+stream.setFormatter(formatter)
+logger.addHandler(stream)
+os.makedirs(os.path.dirname(LOG_PATH), exist_ok=True)
+file_handler = RotatingFileHandler(LOG_PATH, maxBytes=5_000_000, backupCount=3)
+file_handler.setFormatter(formatter)
+logger.addHandler(file_handler)
+logger.propagate = False
+
+REQUESTS = Counter(
+    "crm_http_requests_total", "Total HTTP requests",
+    ["method", "path", "status"]
+)
+ERRORS = Counter(
+    "crm_http_errors_total", "HTTP 5xx responses",
+    ["method", "path"]
+)
+LATENCY = Histogram(
+    "crm_http_request_duration_seconds", "HTTP request duration",
+    ["method", "path"],
+    buckets=(0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10)
 )
 
-
 app = FastAPI(
-    title="CRM Добрые руки API",
-    description="Тестовый API для лабораторной работы по мониторингу",
+    title="Добрые руки — CRM API",
+    description="Учебная заглушка API для мониторинга волонтерской CRM.",
     version="1.0.0",
 )
 
-# ---------------------------------------------------------------------------
-# Prometheus middleware
-# ---------------------------------------------------------------------------
+class MetricsMiddleware(BaseHTTPMiddleware):
+    async def dispatch(self, request: Request, call_next):
+        if request.url.path == "/metrics":
+            return await call_next(request)
+        started = time.perf_counter()
+        status = 500
+        try:
+            response = await call_next(request)
+            status = response.status_code
+            return response
+        except Exception:
+            logger.exception("Unhandled request exception")
+            raise
+        finally:
+            elapsed = time.perf_counter() - started
+            path = request.url.path
+            REQUESTS.labels(request.method, path, str(status)).inc()
+            LATENCY.labels(request.method, path).observe(elapsed)
+            if status >= 500:
+                ERRORS.labels(request.method, path).inc()
+            logger.info(
+                "HTTP request completed",
+                extra={"event": "http_request",}
+            )
 
-@app.middleware("http")
-async def prometheus_middleware(request: Request, call_next):
-    # Не учитываем сам endpoint метрик, чтобы не создавать лишние запросы.
-    if request.url.path == "/metrics":
-        return await call_next(request)
-
-    start_time = time.perf_counter()
-    status_code = 500
-
-    try:
-        response = await call_next(request)
-        status_code = response.status_code
-        return response
-
-    finally:
-        duration = time.perf_counter() - start_time
-
-        # Используем шаблон маршрута, а не фактический URL.
-        # Это предотвращает появление огромного количества labels.
-        route = request.scope.get("route")
-        endpoint = route.path if route else "unmatched"
-
-        method = request.method
-        status = str(status_code)
-
-        HTTP_REQUESTS.labels(
-            method=method,
-            endpoint=endpoint,
-            status=status,
-        ).inc()
-
-        if status_code >= 500:
-            HTTP_ERRORS.labels(
-                method=method,
-                endpoint=endpoint,
-                status=status,
-            ).inc()
-
-        HTTP_REQUEST_DURATION.labels(
-            method=method,
-            endpoint=endpoint,
-        ).observe(duration)
-
-
-# ---------------------------------------------------------------------------
-# Демонстрационные данные
-# ---------------------------------------------------------------------------
-
-EVENTS = [
-    {
-        "id": 1,
-        "name": "День открытых дверей",
-        "date": "2026-12-20",
-        "volunteers_needed": 20,
-    },
-    {
-        "id": 2,
-        "name": "Помощь на конференции",
-        "date": "2026-12-22",
-        "volunteers_needed": 15,
-    },
-    {
-        "id": 3,
-        "name": "Новогодний благотворительный сбор",
-        "date": "2026-12-25",
-        "volunteers_needed": 30,
-    },
-]
-
-VOLUNTEERS = [
-    {"id": 1, "name": "Иван", "status": "active"},
-    {"id": 2, "name": "Мария", "status": "active"},
-    {"id": 3, "name": "Алексей", "status": "inactive"},
-]
-
-ASSIGNMENTS = []
-REPORTS = []
-
-
-# ---------------------------------------------------------------------------
-# Вспомогательные функции
-# ---------------------------------------------------------------------------
-
-def current_timestamp() -> str:
-    return datetime.now(timezone.utc).isoformat()
-
-
-
-# ---------------------------------------------------------------------------
-# Prometheus metrics endpoint
-# ---------------------------------------------------------------------------
-
-@app.get("/metrics", include_in_schema=False)
-async def prometheus_metrics():
-    return metrics_response()
-
-
-# ---------------------------------------------------------------------------
-# Главная страница — панель управления тестовыми сценариями
-# ---------------------------------------------------------------------------
+app.add_middleware(MetricsMiddleware)
+FastAPIInstrumentor.instrument_app(app, excluded_urls="metrics")
 
 @app.get("/", response_class=HTMLResponse)
 async def index():
-    return """
-    <!DOCTYPE html>
-    <html lang="ru">
-    <head>
-        <meta charset="UTF-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>CRM — Monitoring Lab</title>
-        <style>
-            body {
-                max-width: 850px;
-                margin: 50px auto;
-                padding: 0 20px;
-                font-family: Arial, sans-serif;
-                background: #f4f6f8;
-                color: #20242a;
-            }
-
-            h1 { margin-bottom: 8px; }
-
-            .description {
-                color: #667085;
-                margin-bottom: 30px;
-            }
-
-            .card {
-                background: white;
-                padding: 22px;
-                margin-bottom: 16px;
-                border-radius: 12px;
-                box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
-            }
-
-            button {
-                padding: 11px 18px;
-                border: 0;
-                border-radius: 7px;
-                cursor: pointer;
-                color: white;
-                background: #2563eb;
-                font-size: 14px;
-            }
-
-            button:hover { opacity: 0.85; }
-
-            .error { background: #dc2626; }
-            .slow { background: #d97706; }
-            .load { background: #059669; }
-
-            #result {
-                margin-top: 20px;
-                padding: 15px;
-                background: #e9eef5;
-                border-radius: 8px;
-                white-space: pre-wrap;
-                overflow-wrap: anywhere;
-            }
-
-            code {
-                background: #eef2f6;
-                padding: 2px 5px;
-                border-radius: 4px;
-            }
-        </style>
-    </head>
-    <body>
-        <h1>CRM «Добрые руки»</h1>
-        <p class="description">
-            Панель управления тестовым API для лабораторной работы
-            по мониторингу сервиса.
-        </p>
-
-        <div class="card">
-            <h2>1. Ошибка сервера</h2>
-            <p>
-                Выполняет запрос, который намеренно завершается
-                HTTP 500.
-            </p>
-            <button class="error" onclick="runScenario('/api/debug/error')">
-                Создать ошибку
-            </button>
-        </div>
-
-        <div class="card">
-            <h2>2. Медленный запрос</h2>
-            <p>
-                Имитирует медленную операцию с задержкой от 1 до 3 секунд.
-            </p>
-            <button class="slow" onclick="runScenario('/api/debug/slow')">
-                Создать задержку
-            </button>
-        </div>
-
-        <div class="card">
-            <h2>3. Нагрузка</h2>
-            <p>
-                Выполняет серию параллельных запросов к API мероприятий.
-            </p>
-            <button class="load" onclick="runScenario('/api/debug/load')">
-                Создать нагрузку
-            </button>
-        </div>
-
-        <div id="result">Результаты запросов появятся здесь.</div>
-
-        <script>
-            async function runScenario(path) {
-                const result = document.getElementById("result");
-                result.textContent = "Выполняется запрос: " + path;
-
-                try {
-                    const response = await fetch(path);
-                    const body = await response.text();
-
-                    result.textContent =
-                        "HTTP " + response.status + "\\n" + body;
-                } catch (error) {
-                    result.textContent = "Ошибка запроса: " + error;
-                }
-            }
-        </script>
-    </body>
-    </html>
-    """
-
-
-# ---------------------------------------------------------------------------
-# Служебные endpoints
-# ---------------------------------------------------------------------------
+    return HTMLResponse("""<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>Добрые руки — мониторинг API</title>
+<style>
+body{font:16px system-ui;max-width:900px;margin:40px auto;padding:0 20px;background:#f4f7f5;color:#183027}
+.card{background:white;border-radius:14px;padding:24px;box-shadow:0 4px 20px #163c2012}
+button{border:0;border-radius:9px;padding:12px 18px;margin:6px;cursor:pointer;font-weight:600}
+.error{background:#ffe0e0}.slow{background:#fff0c2}.load{background:#d9f4e3}
+a{color:#176b45}pre{white-space:pre-wrap;background:#f4f7f5;padding:12px;border-radius:8px}
+</style></head><body><div class="card">
+<h1>Добрые руки — API волонтерской CRM</h1>
+<p>Учебная заглушка подсистемы <code>api</code>. Действия ниже генерируют метрики, JSON-логи и OpenTelemetry-трейсы.</p>
+<h2>Сценарии мониторинга</h2>
+<button class="error" onclick="run('/api/demo/error')">Создать ошибку (HTTP 500)</button>
+<button class="slow" onclick="run('/api/demo/delay')">Создать задержку (2,5 с)</button>
+<button class="load" onclick="run('/api/demo/load')">Нагрузка (пачка запросов)</button>
+<div id="result"><p>Результат выполнения появится здесь.</p></div>
+<h2>Предметные эндпоинты</h2>
+<ul><li><code>GET /api/requests</code> — заявки организаторов</li>
+<li><code>GET /api/events</code> — мероприятия</li>
+<li><code>GET /api/assignments</code> — записи волонтеров</li></ul>
+<p><a href="/docs">Swagger UI</a> · <a href="/metrics">Prometheus metrics</a> · <a href="/health/ready">Health check</a></p>
+</div><script>
+async function run(path){const box=document.getElementById('result');box.textContent='Выполняется: '+path;
+try{const r=await fetch(path,{method:path.endsWith('/load')?'POST':'GET'});const t=await r.text();box.innerHTML='<pre>HTTP '+r.status+'\\n'+t+'</pre>';}
+catch(e){box.textContent='Ошибка запроса: '+e;}}
+</script></body></html>""")
 
 @app.get("/health/ready")
-async def readiness_check():
-    return {
-        "status": "ready",
-        "service": "crm-api",
-        "timestamp": current_timestamp(),
-    }
+async def health():
+    return {"status": "ok", "service": SERVICE_NAME}
 
+@app.get("/metrics")
+async def metrics():
+    return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)
 
-@app.get("/api/health/ready")
-async def api_readiness_check():
-    return await readiness_check()
-
-
-# ---------------------------------------------------------------------------
-# Основные endpoints CRM
-# ---------------------------------------------------------------------------
+@app.get("/api/requests")
+async def requests():
+    logger.info("Organizer requests listed", extra={"event": "requests_list"})
+    return {"items": [{"id": 101, "status": "review"}, {"id": 102, "status": "approved"}]}
 
 @app.get("/api/events")
-async def get_events():
-    return {
-        "items": EVENTS,
-        "count": len(EVENTS),
-    }
-
-
-@app.get("/api/volunteers")
-async def get_volunteers():
-    return {
-        "items": VOLUNTEERS,
-        "count": len(VOLUNTEERS),
-    }
-
-
-@app.post("/api/assignments")
-async def create_assignment(volunteer_id: int = 1, event_id: int = 1):
-    volunteer = next(
-        (item for item in VOLUNTEERS if item["id"] == volunteer_id),
-        None,
-    )
-    event = next(
-        (item for item in EVENTS if item["id"] == event_id),
-        None,
-    )
-
-    if volunteer is None:
-        raise HTTPException(status_code=404, detail="Волонтёр не найден")
-
-    if event is None:
-        raise HTTPException(status_code=404, detail="Мероприятие не найдено")
-
-    assignment = {
-        "id": len(ASSIGNMENTS) + 1,
-        "volunteer_id": volunteer_id,
-        "event_id": event_id,
-        "created_at": current_timestamp(),
-    }
-
-    ASSIGNMENTS.append(assignment)
-
-    return {
-        "message": "Волонтёр успешно записан на мероприятие",
-        "assignment": assignment,
-    }
-
+async def events():
+    logger.info("Volunteer events listed", extra={"event": "events_list"})
+    return {"items": [{"id": 42, "title": "Городской субботник"}, {"id": 43, "title": "Помощь на форуме"}]}
 
 @app.get("/api/assignments")
-async def get_assignments():
-    return {
-        "items": ASSIGNMENTS,
-        "count": len(ASSIGNMENTS),
-    }
+async def assignments():
+    logger.info("Volunteer assignments listed", extra={"event": "assignments_list"})
+    return {"items": [{"id": 501, "event_id": 42, "volunteer_id": 7}]}
 
-
-@app.post("/api/reports")
-async def create_report():
-    report = {
-        "id": len(REPORTS) + 1,
-        "created_at": current_timestamp(),
-        "status": "generated",
-    }
-
-    REPORTS.append(report)
-
-    return {
-        "message": "Отчёт сформирован",
-        "report": report,
-    }
-
-
-# ---------------------------------------------------------------------------
-# Тестовые сценарии для мониторинга
-# ---------------------------------------------------------------------------
-
-@app.get("/api/debug/error")
-async def generate_error():
-    raise HTTPException(
-        status_code=500,
-        detail="Искусственно созданная ошибка для проверки мониторинга",
-    )
-
-
-@app.get("/api/debug/slow")
-async def generate_slow_request():
-    delay = random.uniform(1, 3)
-
-    await asyncio.sleep(delay)
-
-    return {
-        "message": "Медленный запрос завершён",
-        "delay_seconds": round(delay, 2),
-    }
-
-
-@app.get("/api/debug/load")
-async def generate_load():
-    request_count = 30
-
-    transport = httpx.ASGITransport(app=app)
-
-    async with httpx.AsyncClient(
-        transport=transport,
-        base_url="http://crm-api",
-        timeout=30.0,
-    ) as client:
-        responses = await asyncio.gather(
-            *[
-                client.get("/api/events")
-                for _ in range(request_count)
-            ]
+@app.get("/api/demo/error")
+async def demo_error():
+    with tracer.start_as_current_span("create-demo-error") as span:
+        span.set_attribute("crm.demo", "error")
+        span.set_status(Status(StatusCode.ERROR, "Deliberate demonstration error"))
+        logger.error("Deliberate demonstration error", extra={"event": "demo_error"})
+        return JSONResponse(
+            status_code=500,
+            content={"error": "demo_error", "detail": "Искусственно созданная ошибка для проверки мониторинга."}
         )
 
-    successful = sum(
-        1 for response in responses
-        if response.status_code == 200
-    )
+@app.get("/api/demo/delay")
+async def demo_delay():
+    with tracer.start_as_current_span("slow-dependency") as span:
+        span.set_attribute("dependency.name", "volunteer-schedule-generator")
+        span.set_attribute("crm.demo", "delay")
+        await asyncio.sleep(2.5)
+        logger.warning("Slow schedule generation completed", extra={"event": "demo_delay"})
+    return {"status": "completed", "delay_seconds": 2.5}
 
-    return {
-        "message": "Нагрузка успешно сгенерирована",
-        "total_requests": request_count,
-        "successful_requests": successful,
-    }
+@app.post("/api/demo/load")
+async def demo_load(request: Request):
+    # Send bounded parallel requests to the service itself. These are ordinary
+    # domain API calls and therefore pass through the same instrumentation.
+    base = str(request.base_url).rstrip("/")
+    count = int(os.getenv("LOAD_REQUEST_COUNT", "60"))
+    semaphore = asyncio.Semaphore(15)
+    async with httpx.AsyncClient(timeout=10.0) as client:
+        async def one(i: int):
+            async with semaphore:
+                path = ("/api/events" if i % 3 else "/api/requests")
+                try:
+                    return await client.get(base + path)
+                except httpx.HTTPError as exc:
+                    logger.warning("Load request failed: %s", exc)
+                    return None
+        results = await asyncio.gather(*(one(i) for i in range(count)))
+    ok = sum(1 for r in results if r is not None and r.status_code < 500)
+    logger.info("Load test batch completed", extra={"event": "load_batch"})
+    return {"generated_requests": count, "successful": ok, "failed": count - ok}
+
+@app.post("/internal/alerts")
+async def receive_alerts(payload: dict):
+    # Local webhook target for Alertmanager: makes notification delivery visible
+    # in the application JSON log without requiring an external chat/mail account.
+    alerts = payload.get("alerts", [])
+    for alert in alerts:
+        logger.warning(
+            "Alertmanager notification: %s (%s)",
+            alert.get("labels", {}).get("alertname", "unknown"),
+            alert.get("status", payload.get("status", "unknown")),
+            extra={"event": "alertmanager_webhook"}
+        )
+    return {"received": len(alerts)}
