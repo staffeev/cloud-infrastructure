@@ -119,6 +119,32 @@ class MetricsMiddleware(BaseHTTPMiddleware):
 app.add_middleware(MetricsMiddleware)
 FastAPIInstrumentor.instrument_app(app, excluded_urls="metrics")
 
+
+@app.middleware("http")
+async def add_http_status_to_span(request, call_next):
+    response = await call_next(request)
+
+    span = trace.get_current_span()
+
+    if span and span.is_recording():
+        span.set_attribute(
+            "http.response.status_code",
+            response.status_code
+        )
+
+        # Совместимость со старой семантикой OpenTelemetry
+        span.set_attribute(
+            "http.status_code",
+            response.status_code
+        )
+
+        if response.status_code >= 500:
+            span.set_status(
+                Status(StatusCode.ERROR, f"HTTP {response.status_code}")
+            )
+
+    return response
+
 @app.get("/", response_class=HTMLResponse)
 async def index():
     return HTMLResponse("""<!doctype html>
