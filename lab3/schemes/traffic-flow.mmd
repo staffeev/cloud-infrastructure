@@ -1,0 +1,21 @@
+flowchart LR
+    U(("Пользователь"))
+    WAF["WAF · L7<br/>SQLi, XSS, rate limit"]
+    NACL["Network ACL · уровень подсети<br/>stateless, allow + deny"]
+    SG["Security Group · уровень инстанса<br/>stateful, allow only"]
+    APP["Приложение<br/>web :3000 / api :8080"]
+    DBNACL["NACL data · уровень подсети<br/>5432 / 6379 из VPC"]
+    DBSG["sg-postgres / sg-redis<br/>прикладной доступ только от sg-api"]
+    DB[("PostgreSQL / Redis")]
+    X["Блокировка"]
+
+    U -->|"HTTPS 443"| WAF
+    WAF -->|"запрос чистый"| NACL
+    WAF -->|"сигнатура атаки"| X
+    NACL -->|"allow"| SG
+    NACL -->|"deny"| X
+    SG -->|"есть allow"| APP
+    SG -->|"нет allow"| X
+    APP -->|"только api"| DBNACL
+    DBNACL -->|"allow"| DBSG
+    DBSG -->|"allow"| DB

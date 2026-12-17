@@ -1,0 +1,32 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "AllowBackupReadWrite",
+      "Effect": "Allow",
+      "Action": [
+        "s3:GetObject",
+        "s3:PutObject"
+      ],
+      "Resource": "arn:aws:s3:::my-backup-bucket/*",
+      "Condition": {
+        "IpAddress": {
+          "aws:VpcSourceIp": [
+            "10.120.32.0/24",
+            "10.120.96.0/24",
+            "10.120.160.0/24"
+          ]
+        }
+      }
+    },
+    {
+      "Sid": "DenyObjectDeletion",
+      "Effect": "Deny",
+      "Action": [
+        "s3:DeleteObject",
+        "s3:DeleteObjectVersion"
+      ],
+      "Resource": "arn:aws:s3:::my-backup-bucket/*"
+    }
+  ]
+}
