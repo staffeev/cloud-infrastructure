@@ -1,0 +1,53 @@
+flowchart TB
+    U(("Пользователи"))
+    CDN["CDN<br/>статика /assets/*"]
+    ALB["ALB<br/>HTML и /api"]
+    U -->|"/assets/*"| CDN
+    U -->|"HTML и /api"| ALB
+
+    subgraph VPC["VPC crm-prod · 10.120.0.0/16"]
+      subgraph A["AZ-a"]
+        VA["private-a<br/>web · api · ai · notify<br/>EBS gp3 (корневые диски)"]
+        DA[("data-a<br/>PostgreSQL primary<br/>EBS io2 · Redis primary")]
+      end
+      subgraph B["AZ-b"]
+        VB["private-b<br/>web · api · ai · notify<br/>EBS gp3 (корневые диски)"]
+        DB[("data-b<br/>PostgreSQL sync standby<br/>EBS io2 · Redis replica")]
+      end
+      subgraph C["AZ-c"]
+        VC["private-c<br/>web · api · ai · notify<br/>EBS gp3 (корневые диски)"]
+        DC[("data-c<br/>PostgreSQL async standby<br/>EBS io2 · Redis replica")]
+      end
+      EFS[("EFS · NFSv4.1 · несколько зон<br/>шаблоны и временные файлы отчетов")]
+      EP["Gateway Endpoint<br/>Object Storage"]
+      VA -->|"NFS 2049"| EFS
+      VB -->|"NFS 2049"| EFS
+      VC -->|"NFS 2049"| EFS
+      VA -->|"5432 / 6379"| DA
+      VB -->|"5432 / 6379"| DB
+      VC -->|"5432 / 6379"| DC
+      VA --> EP
+      DA -->|"бэкапы и WAL"| EP
+      DB -->|"бэкапы и WAL"| EP
+      DC -->|"бэкапы и WAL"| EP
+    end
+
+    ALB --> VA
+    ALB --> VB
+    ALB --> VC
+    SNAP["Снапшоты EBS<br/>хранятся в регионе<br/>восстановление в любой AZ"]
+    DA -. "раз в сутки" .-> SNAP
+    DB -. "раз в сутки" .-> SNAP
+    DC -. "раз в сутки" .-> SNAP
+
+    CDN --> S1[("S3 crm-static<br/>статика")]
+    EP --> S2[("S3 crm-files<br/>Intelligent-Tiering")]
+    EP --> S3[("S3 my-backup-bucket<br/>версионирование · Object Lock<br/>30 д IA → 90 д Glacier → 180 д Deep Archive")]
+    EP --> S4[("S3 crm-flowlogs · crm-audit<br/>журналы")]
+
+    classDef block fill:#fef3c7,stroke:#d97706,color:#111827
+    classDef file fill:#dbeafe,stroke:#2563eb,color:#111827
+    classDef obj fill:#dcfce7,stroke:#16a34a,color:#111827
+    class VA,VB,VC,DA,DB,DC,SNAP block
+    class EFS file
+    class S1,S2,S3,S4 obj
