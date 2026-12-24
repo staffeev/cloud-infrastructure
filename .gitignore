@@ -2,3 +2,4 @@ vkr/
 */lab_req.md
 __pycache__/
 *.py[cod]
+.env

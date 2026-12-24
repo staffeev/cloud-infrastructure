@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CRM «Добрые руки» — стенд репликации</title>
+<style>
+:root{font-family:Inter,Arial,sans-serif;color:#17221c;background:#f3f6f3}
+body{max-width:1100px;margin:32px auto;padding:0 18px}
+header,.card{background:white;border:1px solid #dce5dd;border-radius:14px;padding:20px;margin-bottom:16px}
+h1{margin:0 0 8px;color:#176b42}h2{font-size:18px;margin-top:0}
+small,.muted{color:#64736a}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.stat{background:#f0f7f1;border-radius:10px;padding:14px}.stat b{display:block;font-size:24px;margin-top:5px}
+input{padding:10px;border:1px solid #cbd8ce;border-radius:8px;margin:4px;width:calc(100% - 30px)}
+button{border:0;border-radius:9px;padding:11px 16px;margin:5px 5px 5px 0;background:#187447;color:white;cursor:pointer;font-weight:600}
+button.secondary{background:#50645a}button.warn{background:#a45a1b}
+table{width:100%;border-collapse:collapse;font-size:14px}td,th{text-align:left;padding:9px;border-bottom:1px solid #e6ece7}
+.badge{padding:4px 8px;border-radius:20px;background:#e6f4ea;color:#176b42}
+#message{margin:10px 0;white-space:pre-wrap}.scroll{overflow:auto}
+@media(max-width:700px){.grid{grid-template-columns:1fr}}
+</style></head>
+<body>
+<header>
+<h1>CRM «Добрые руки»</h1>
+<div class="muted">Учебный модуль записи волонтёров на мероприятия · PostgreSQL streaming replication</div>
+<p><span class="badge">Запись → primary</span> &nbsp; <span class="badge">Чтение → standby</span></p>
+</header>
+<section class="card">
+<h2>Состояние узлов</h2>
+<div class="grid">
+<div class="stat">Записей на primary<b id="pc">—</b><small id="ph"></small></div>
+<div class="stat">Записей на replica<b id="rc">—</b><small id="rh"></small></div>
+<div class="stat">Расхождение<b id="diff">—</b><small>primary count − replica count</small></div>
+</div>
+<div id="message" class="muted"></div>
+<button class="secondary" onclick="refreshAll()">Обновить состояние и список</button>
+</section>
+<section class="card">
+<h2>Создать запись</h2>
+<div class="grid">
+<input id="name" placeholder="ФИО волонтёра" value="Иван Волонтёров">
+<input id="event" placeholder="Мероприятие" value="День открытых дверей ИТМО">
+<input id="position" placeholder="Позиция" value="Регистрация участников">
+</div>
+<button onclick="createOne()">Создать запись</button>
+<button class="warn" onclick="loadBatch()">Налить нагрузку (500 записей)</button>
+</section>
+<section class="card">
+<h2>Записи (чтение с реплики)</h2>
+<div class="muted" id="readFrom"></div>
+<div class="scroll"><table><thead><tr><th>ID</th><th>Волонтёр</th><th>Мероприятие</th><th>Позиция</th><th>Создано</th></tr></thead><tbody id="rows"></tbody></table></div>
+</section>
+<script>
+async function api(url, opts={}) { const r=await fetch(url,{headers:{'Content-Type':'application/json'},...opts}); const j=await r.json(); if(!r.ok||j.ok===false) throw new Error(j.error||r.statusText); return j; }
+function msg(s){document.getElementById('message').textContent=s;}
+async function refreshStatus(){
+ const s=await api('/api/status');
+ document.getElementById('pc').textContent=s.primary_count??'недоступен';
+ document.getElementById('rc').textContent=s.replica_count??'недоступна';
+ document.getElementById('ph').textContent=s.primary_host+(s.primary_is_standby?' (standby)':' (primary)');
+ document.getElementById('rh').textContent=s.replica_host+(s.replica_is_standby?' (standby)':' (primary)');
+ document.getElementById('diff').textContent=(s.primary_count!=null&&s.replica_count!=null)?(s.primary_count-s.replica_count):'—';
+}
+async function refreshRows(){
+ const j=await api('/api/signups?limit=100');
+ document.getElementById('readFrom').textContent='Источник чтения: '+j.read_from+' · всего записей: '+j.total;
+ document.getElementById('rows').innerHTML=j.rows.map(x=>`<tr><td>${x.id}</td><td>${x.volunteer_name}</td><td>${x.event_name}</td><td>${x.volunteer_position}</td><td>${new Date(x.created_at).toLocaleString('ru-RU')}</td></tr>`).join('');
+}
+async function refreshAll(){try{await refreshStatus();await refreshRows();msg('Данные обновлены.');}catch(e){msg('Ошибка чтения: '+e.message);}}
+async function createOne(){
+ try{const j=await api('/api/signup',{method:'POST',body:JSON.stringify({volunteer_name:document.getElementById('name').value,event_name:document.getElementById('event').value,volunteer_position:document.getElementById('position').value})});msg('Запись #'+j.id+' создана на '+j.written_to+'. Обнови список: replica может применить WAL с небольшой задержкой.');await refreshAll();}
+ catch(e){msg('Ошибка записи в primary: '+e.message);}
+}
+async function loadBatch(){
+ try{const j=await api('/api/load',{method:'POST',body:JSON.stringify({count:500})});msg('В primary добавлено '+j.inserted+' записей. Теперь обнови список, который читается с replica.');await refreshAll();}
+ catch(e){msg('Ошибка пакетной записи: '+e.message);}
+}
+refreshAll();setInterval(()=>refreshStatus().catch(()=>{}),5000);
+</script>
+</body></html>

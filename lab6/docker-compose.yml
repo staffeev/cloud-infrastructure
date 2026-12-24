@@ -1,0 +1,155 @@
+services:
+  postgres-primary:
+    build:
+      context: ./src/postgres
+    container_name: lab6-postgres-primary
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-volunteer_crm}
+      POSTGRES_USER: ${POSTGRES_USER:-crm_admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      APP_DB_USER: ${APP_DB_USER:-crm_app}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?Set APP_DB_PASSWORD in .env}
+      REPLICATION_USER: ${REPLICATION_USER:-replicator}
+      REPLICATION_PASSWORD: ${REPLICATION_PASSWORD:?Set REPLICATION_PASSWORD in .env}
+      DB_ROLE: ${PRIMARY_ROLE:-primary}
+      UPSTREAM_HOST: ${PRIMARY_UPSTREAM:-}
+    command:
+      - postgres
+      - -c
+      - wal_level=replica
+      - -c
+      - max_wal_senders=10
+      - -c
+      - max_replication_slots=10
+      - -c
+      - hot_standby=on
+      - -c
+      - wal_keep_size=256MB
+    volumes:
+      - pg_primary_data:/var/lib/postgresql/data
+      - ./src/postgres/primary-init.sh:/docker-entrypoint-initdb.d/10-primary-init.sh:ro
+    ports:
+      - "${POSTGRES_PRIMARY_PORT:-5433}:${POSTGRES_CONTAINER_PORT:-5432}"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    networks: [lab6]
+
+  postgres-replica:
+    build:
+      context: ./src/postgres
+    container_name: lab6-postgres-replica
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-crm_admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      REPLICATION_USER: ${REPLICATION_USER:-replicator}
+      REPLICATION_PASSWORD: ${REPLICATION_PASSWORD:?Set REPLICATION_PASSWORD in .env}
+      DB_ROLE: standby
+      UPSTREAM_HOST: postgres-primary
+    command:
+      - postgres
+      - -c
+      - hot_standby=on
+      - -c
+      - max_wal_senders=10
+    volumes:
+      - pg_replica_data:/var/lib/postgresql/data
+    depends_on:
+      postgres-primary:
+        condition: service_healthy
+    ports:
+      - "${POSTGRES_REPLICA_PORT:-5434}:${POSTGRES_CONTAINER_PORT:-5432}"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER}"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    networks: [lab6]
+
+  app:
+    build: ./src
+    container_name: lab6-volunteer-crm-demo
+    environment:
+      DB_NAME: ${POSTGRES_DB:-volunteer_crm}
+      DB_USER: ${APP_DB_USER:-crm_app}
+      DB_PASSWORD: ${APP_DB_PASSWORD:?Set APP_DB_PASSWORD in .env}
+      PRIMARY_DB_HOST: ${APP_PRIMARY_HOST:-postgres-primary}
+      REPLICA_DB_HOST: postgres-replica
+      DB_PORT: ${POSTGRES_CONTAINER_PORT:-5432}
+    ports:
+      - "${APP_PORT:-8080}:${APP_CONTAINER_PORT:-8080}"
+    depends_on:
+      postgres-primary:
+        condition: service_healthy
+      postgres-replica:
+        condition: service_healthy
+    networks: [lab6]
+    restart: unless-stopped
+
+  metrics-exporter:
+    build: ./src
+    container_name: lab6-postgres-metrics
+    command: ["python", "metrics_exporter.py"]
+    environment:
+      DB_NAME: ${POSTGRES_DB:-volunteer_crm}
+      DB_USER: ${APP_DB_USER:-crm_app}
+      DB_PASSWORD: ${APP_DB_PASSWORD:?Set APP_DB_PASSWORD in .env}
+      PRIMARY_DB_HOST: ${APP_PRIMARY_HOST:-postgres-primary}
+      REPLICA_DB_HOST: postgres-replica
+      DB_PORT: ${POSTGRES_CONTAINER_PORT:-5432}
+      EXPORTER_PORT: ${EXPORTER_CONTAINER_PORT:-9187}
+    ports:
+      - "${EXPORTER_PORT:-9187}:${EXPORTER_CONTAINER_PORT:-9187}"
+    depends_on:
+      postgres-primary:
+        condition: service_healthy
+      postgres-replica:
+        condition: service_healthy
+    networks: [lab6]
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:v3.1.0
+    container_name: lab6-prometheus
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --web.enable-lifecycle
+    volumes:
+      - ./src/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./src/prometheus/rules:/etc/prometheus/rules:ro
+      - prometheus_data:/prometheus
+    ports:
+      - "${PROMETHEUS_PORT:-9090}:${PROMETHEUS_CONTAINER_PORT:-9090}"
+    depends_on: [metrics-exporter]
+    networks: [lab6]
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:11.4.0
+    container_name: lab6-grafana
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GF_SECURITY_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GF_SECURITY_ADMIN_PASSWORD:-admin_lab6}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./src/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./src/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - "${GRAFANA_PORT:-3001}:${GRAFANA_CONTAINER_PORT:-3000}"
+    depends_on: [prometheus]
+    networks: [lab6]
+    restart: unless-stopped
+
+volumes:
+  pg_primary_data:
+  pg_replica_data:
+  prometheus_data:
+  grafana_data:
+
+networks:
+  lab6:
+    name: lab6-network

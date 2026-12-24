@@ -1,0 +1,27 @@
+groups:
+  - name: postgres-replication
+    rules:
+      - alert: PostgreSQLReplicaDown
+        expr: pg_replica_up == 0
+        for: 15s
+        labels:
+          severity: critical
+        annotations:
+          summary: "PostgreSQL replica недоступна"
+          description: "Чтение с реплики невозможно, отказоустойчивость кластера снижена."
+      - alert: PostgreSQLReplicationLagHigh
+        expr: pg_replication_lag_bytes > 10485760
+        for: 15s
+        labels:
+          severity: warning
+        annotations:
+          summary: "Replication lag превышает 10 MiB"
+          description: "Реплика отстаёт по WAL; чтение может возвращать устаревшие данные."
+      - alert: PostgreSQLReplayPaused
+        expr: pg_replica_replay_paused == 1
+        for: 10s
+        labels:
+          severity: warning
+        annotations:
+          summary: "Применение WAL на standby приостановлено"
+          description: "Новые транзакции не применяются на реплике."
