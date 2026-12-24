@@ -1,0 +1,89 @@
+flowchart TB
+    users(["Пользователи CRM «Добрые руки»"])
+    dns["Глобальная DNS-маршрутизация<br/>Проверка доступности регионов"]
+    users --> dns
+
+    subgraph regionA["Основной регион A · VPC 10.120.0.0/16"]
+        direction TB
+        albA["Региональный ALB A"]
+
+        subgraph azA1["AZ-a"]
+            appA1["web · api · ai · notify"]
+            dbA1[("PostgreSQL Primary")]
+            redisA1[("Redis Primary")]
+            natA1["NAT Gateway"]
+        end
+
+        subgraph azA2["AZ-b"]
+            appA2["web · api · ai · notify"]
+            dbA2[("PostgreSQL Sync Replica")]
+            redisA2[("Redis Replica")]
+            natA2["NAT Gateway"]
+        end
+
+        subgraph azA3["AZ-c"]
+            appA3["web · api · ai · notify"]
+            dbA3[("PostgreSQL Replica")]
+            redisA3[("Redis Replica")]
+            natA3["NAT Gateway"]
+        end
+
+        albA --> appA1
+        albA --> appA2
+        albA --> appA3
+
+        appA1 & appA2 & appA3 --> dbA1
+        dbA1 -->|"Синхронная репликация"| dbA2
+        dbA1 -->|"Дополнительная реплика"| dbA3
+
+        appA1 & appA2 & appA3 --> redisA1
+        redisA1 --> redisA2
+        redisA1 --> redisA3
+    end
+
+    subgraph regionB["Резервный регион B · VPC 10.121.0.0/16"]
+        direction TB
+        albB["Региональный ALB B"]
+
+        subgraph azB1["AZ-a"]
+            appB1["web · Warm Standby api · notify"]
+            dbB1[("PostgreSQL<br/>межрегиональная реплика")]
+            redisB1[("Redis")]
+            natB1["NAT Gateway"]
+        end
+
+        subgraph azB2["AZ-b"]
+            appB2["web · Warm Standby api · notify"]
+            dbB2[("Резервный узел PostgreSQL")]
+            redisB2[("Redis Replica")]
+            natB2["NAT Gateway"]
+        end
+
+        albB --> appB1
+        albB --> appB2
+        appB1 & appB2 --> dbB1
+        dbB1 -->|"Синхронная репликация"| dbB2
+        redisB1 --> redisB2
+    end
+
+    dns -->|"Основной трафик"| albA
+    dns -.->|"Переключение при отказе A"| albB
+
+    dbA1 ==>|"Асинхронная репликация WAL"| dbB1
+
+    subgraph backup["Независимая площадка резервного хранения"]
+        snapshots[("Снимки PostgreSQL")]
+        wal[("Архив WAL")]
+        objects[("Резервные копии Object Storage")]
+        monitor["Внешний мониторинг и контроль DR"]
+    end
+
+    dbA1 --> wal
+    dbA1 --> snapshots
+    dbB1 --> snapshots
+    objects -.-> appA1
+    objects -.-> appB1
+    monitor -.-> albA
+    monitor -.-> albB
+    monitor -.-> dbA1
+    monitor -.-> dbB1
