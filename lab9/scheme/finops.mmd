@@ -1,0 +1,45 @@
+flowchart TB
+    users([Пользователи и координаторы])
+
+    subgraph crm["CRM «Добрые руки»"]
+        direction LR
+        web["web<br/>3–9 экземпляров<br/>CVoS + On-Demand"]
+        api["api<br/>3–9 экземпляров<br/>CVoS + On-Demand"]
+        ai["ai<br/>On-Demand"]
+        notify["notify<br/>CVoS + On-Demand"]
+        db[("PostgreSQL<br/>CVoS")]
+        test["Тестовая среда<br/>Preemptible"]
+    end
+
+    subgraph storage["Object Storage"]
+        standard[("STANDARD<br/>активные файлы")]
+        cold[("COLD<br/>редко используемые данные")]
+        ice[("ICE<br/>долгосрочный архив")]
+        standard -->|"по снижению частоты доступа"| cold
+        cold -->|"при необходимости архивирования"| ice
+    end
+
+    users --> web --> api
+    api --> ai
+    api --> notify
+    api --> db
+    api --> standard
+    db -->|"резервные копии"| cold
+    test -.->|"проверка изменений"| api
+
+    subgraph allocation["Cost Allocation"]
+        labels["Обязательные метки<br/>env · project · team · cost_center"]
+        billing["Yandex Cloud Billing<br/>учет и распределение расходов"]
+        budget["Уведомление о потреблении<br/>50% · 90% · 100%"]
+        labels --> billing --> budget
+    end
+
+    web -.-> labels
+    api -.-> labels
+    ai -.-> labels
+    notify -.-> labels
+    db -.-> labels
+    test -.-> labels
+    standard -.-> labels
+    cold -.-> labels
+    ice -.-> labels
