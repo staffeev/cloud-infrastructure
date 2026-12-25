@@ -1,0 +1,34 @@
+{
+  "index_patterns": [
+    "volunteer-logs-*"
+  ],
+  "template": {
+    "settings": {
+      "index.lifecycle.name": "volunteer-logs-policy",
+      "index.lifecycle.rollover_alias": "volunteer-logs"
+    },
+    "mappings": {
+      "properties": {
+        "@timestamp": {
+          "type": "date"
+        },
+        "timestamp": {
+          "type": "date"
+        },
+        "level": {
+          "type": "keyword"
+        },
+        "service": {
+          "type": "keyword"
+        },
+        "message": {
+          "type": "text"
+        },
+        "trace_id": {
+          "type": "keyword"
+        }
+      }
+    }
+  },
+  "priority": 100
+}

@@ -1,0 +1,50 @@
+{"timestamp": "2026-12-24T05:20:27Z", "level": "INFO", "service": "web", "message": "Волонтер открыл страницу доступных мероприятий", "trace_id": "tr-001-volunteer"}
+{"timestamp": "2026-12-24T05:33:27Z", "level": "INFO", "service": "api", "message": "Запрошен список мероприятий: найдено 18 активных записей", "trace_id": "tr-002-volunteer"}
+{"timestamp": "2026-12-24T05:46:27Z", "level": "INFO", "service": "api", "message": "Создана заявка организатора на волонтерское сопровождение", "trace_id": "tr-003-volunteer"}
+{"timestamp": "2026-12-24T05:59:27Z", "level": "INFO", "service": "postgres", "message": "Транзакция создания заявки успешно зафиксирована", "trace_id": "tr-004-volunteer"}
+{"timestamp": "2026-12-24T06:12:27Z", "level": "INFO", "service": "redis", "message": "Сессия пользователя прочитана из кэша", "trace_id": "tr-005-volunteer"}
+{"timestamp": "2026-12-24T06:25:27Z", "level": "INFO", "service": "notify", "message": "Письмо о регистрации заявки поставлено в очередь отправки", "trace_id": "tr-006-volunteer"}
+{"timestamp": "2026-12-24T06:38:27Z", "level": "WARN", "service": "notify", "message": "SMTP-сервис временно не ответил; повторная отправка запланирована", "trace_id": "tr-007-volunteer"}
+{"timestamp": "2026-12-24T06:51:27Z", "level": "INFO", "service": "api", "message": "Волонтер записан на мероприятие; свободных мест осталось 4", "trace_id": "tr-008-volunteer"}
+{"timestamp": "2026-12-24T07:04:27Z", "level": "INFO", "service": "postgres", "message": "Обновлено количество занятых мест мероприятия", "trace_id": "tr-009-volunteer"}
+{"timestamp": "2026-12-24T07:17:27Z", "level": "ERROR", "service": "api", "message": "Не удалось сохранить запись волонтера: конфликт ограничения уникальности", "trace_id": "tr-001-volunteer"}
+{"timestamp": "2026-12-24T07:30:27Z", "level": "INFO", "service": "web", "message": "Координатор открыл карточку мероприятия", "trace_id": "tr-002-volunteer"}
+{"timestamp": "2026-12-24T07:43:27Z", "level": "INFO", "service": "api", "message": "Получен запрос на формирование отчета по волонтерским часам", "trace_id": "tr-003-volunteer"}
+{"timestamp": "2026-12-24T07:56:27Z", "level": "INFO", "service": "postgres", "message": "Выбраны записи волонтерских часов за отчетный период", "trace_id": "tr-004-volunteer"}
+{"timestamp": "2026-12-24T08:09:27Z", "level": "WARN", "service": "api", "message": "Формирование XLSX-отчета заняло больше 2 секунд", "trace_id": "tr-005-volunteer"}
+{"timestamp": "2026-12-24T08:22:27Z", "level": "INFO", "service": "api", "message": "Отчет XLSX сформирован и сохранен в Object Storage", "trace_id": "tr-006-volunteer"}
+{"timestamp": "2026-12-24T08:35:27Z", "level": "INFO", "service": "ai", "message": "Получено техническое задание на волонтерское сопровождение", "trace_id": "tr-007-volunteer"}
+{"timestamp": "2026-12-24T08:48:27Z", "level": "INFO", "service": "ai", "message": "Сформирован черновик таблицы занятости волонтеров", "trace_id": "tr-008-volunteer"}
+{"timestamp": "2026-12-24T09:01:27Z", "level": "ERROR", "service": "ai", "message": "Внешняя AI-модель вернула ошибку шлюза; повтор через 30 секунд", "trace_id": "tr-009-volunteer"}
+{"timestamp": "2026-12-24T09:14:27Z", "level": "INFO", "service": "api", "message": "Пользователь успешно прошел аутентификацию", "trace_id": "tr-001-volunteer"}
+{"timestamp": "2026-12-24T09:27:27Z", "level": "WARN", "service": "api", "message": "Зафиксировано несколько неуспешных попыток входа для учетной записи", "trace_id": "tr-002-volunteer"}
+{"timestamp": "2026-12-24T09:40:27Z", "level": "INFO", "service": "redis", "message": "Кэш списка мероприятий обновлен", "trace_id": "tr-003-volunteer"}
+{"timestamp": "2026-12-24T09:53:27Z", "level": "INFO", "service": "postgres", "message": "Репликация WAL завершена без задержки", "trace_id": "tr-004-volunteer"}
+{"timestamp": "2026-12-24T10:06:27Z", "level": "ERROR", "service": "postgres", "message": "Соединение с репликой базы данных было прервано", "trace_id": "tr-005-volunteer"}
+{"timestamp": "2026-12-24T10:19:27Z", "level": "WARN", "service": "postgres", "message": "Задержка репликации превысила контрольное значение", "trace_id": "tr-006-volunteer"}
+{"timestamp": "2026-12-24T10:32:27Z", "level": "INFO", "service": "notify", "message": "Уведомление о назначении координатора отправлено", "trace_id": "tr-007-volunteer"}
+{"timestamp": "2026-12-24T10:45:27Z", "level": "INFO", "service": "web", "message": "Волонтер просмотрел личную статистику часов", "trace_id": "tr-008-volunteer"}
+{"timestamp": "2026-12-24T10:58:27Z", "level": "INFO", "service": "api", "message": "Запрошена характеристика волонтера для мероприятия", "trace_id": "tr-009-volunteer"}
+{"timestamp": "2026-12-24T11:11:27Z", "level": "INFO", "service": "api", "message": "Характеристика волонтера сохранена после подтверждения координатором", "trace_id": "tr-001-volunteer"}
+{"timestamp": "2026-12-24T11:24:27Z", "level": "WARN", "service": "api", "message": "Object Storage ответил с повышенной задержкой", "trace_id": "tr-002-volunteer"}
+{"timestamp": "2026-12-24T11:37:27Z", "level": "ERROR", "service": "api", "message": "Не удалось загрузить вложение к заявке из Object Storage", "trace_id": "tr-003-volunteer"}
+{"timestamp": "2026-12-24T11:50:27Z", "level": "INFO", "service": "web", "message": "Организатор просмотрел статус заявки", "trace_id": "tr-004-volunteer"}
+{"timestamp": "2026-12-24T12:03:27Z", "level": "INFO", "service": "api", "message": "Статус заявки изменен с NEW на IN_REVIEW", "trace_id": "tr-005-volunteer"}
+{"timestamp": "2026-12-24T12:16:27Z", "level": "INFO", "service": "postgres", "message": "Изменение статуса заявки записано в базу данных", "trace_id": "tr-006-volunteer"}
+{"timestamp": "2026-12-24T12:29:27Z", "level": "INFO", "service": "notify", "message": "Письмо об изменении статуса заявки отправлено", "trace_id": "tr-007-volunteer"}
+{"timestamp": "2026-12-24T12:42:27Z", "level": "WARN", "service": "web", "message": "Время ответа API превысило 1.5 секунды", "trace_id": "tr-008-volunteer"}
+{"timestamp": "2026-12-24T12:55:27Z", "level": "ERROR", "service": "api", "message": "Внутренняя ошибка при получении списка назначений", "trace_id": "tr-009-volunteer"}
+{"timestamp": "2026-12-24T13:08:27Z", "level": "INFO", "service": "api", "message": "Запрос завершен успешно: GET /api/events", "trace_id": "tr-001-volunteer"}
+{"timestamp": "2026-12-24T13:21:27Z", "level": "INFO", "service": "postgres", "message": "Плановое резервное копирование завершено", "trace_id": "tr-002-volunteer"}
+{"timestamp": "2026-12-24T13:34:27Z", "level": "INFO", "service": "redis", "message": "Ключи просроченных пользовательских сессий удалены", "trace_id": "tr-003-volunteer"}
+{"timestamp": "2026-12-24T13:47:27Z", "level": "WARN", "service": "ai", "message": "Внешняя модель ответила с задержкой 4.2 секунды", "trace_id": "tr-004-volunteer"}
+{"timestamp": "2026-12-24T14:00:27Z", "level": "INFO", "service": "api", "message": "Черновик характеристики передан координатору на проверку", "trace_id": "tr-005-volunteer"}
+{"timestamp": "2026-12-24T14:13:27Z", "level": "ERROR", "service": "notify", "message": "SMTP-сервер отклонил письмо из-за временной ошибки доставки", "trace_id": "tr-006-volunteer"}
+{"timestamp": "2026-12-24T14:26:27Z", "level": "INFO", "service": "notify", "message": "Повторная отправка письма завершилась успешно", "trace_id": "tr-007-volunteer"}
+{"timestamp": "2026-12-24T14:39:27Z", "level": "INFO", "service": "api", "message": "Координатор подтвердил часы волонтера", "trace_id": "tr-008-volunteer"}
+{"timestamp": "2026-12-24T14:52:27Z", "level": "INFO", "service": "postgres", "message": "Подтвержденные часы сохранены в базе данных", "trace_id": "tr-009-volunteer"}
+{"timestamp": "2026-12-24T15:05:27Z", "level": "WARN", "service": "postgres", "message": "Использование соединений с пулом БД достигло 80 процентов", "trace_id": "tr-001-volunteer"}
+{"timestamp": "2026-12-24T15:18:27Z", "level": "INFO", "service": "web", "message": "Сотрудник центра открыл раздел отчетности", "trace_id": "tr-002-volunteer"}
+{"timestamp": "2026-12-24T15:31:27Z", "level": "INFO", "service": "api", "message": "Сформирован CSV-отчет для внутренней отчетности центра", "trace_id": "tr-003-volunteer"}
+{"timestamp": "2026-12-24T15:44:27Z", "level": "ERROR", "service": "redis", "message": "Не удалось прочитать сессию: превышено время ожидания", "trace_id": "tr-004-volunteer"}
+{"timestamp": "2026-12-24T15:57:27Z", "level": "INFO", "service": "api", "message": "Запрос повторен после временной ошибки Redis", "trace_id": "tr-005-volunteer"}

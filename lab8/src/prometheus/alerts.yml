@@ -1,0 +1,39 @@
+groups:
+  - name: elasticsearch-alerts
+    rules:
+      - alert: ElasticsearchClusterNotGreen
+        expr: elasticsearch_cluster_health_status{color="green"} == 0
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Elasticsearch cluster is not green"
+          description: "Elasticsearch cluster {{ $labels.cluster }} is not in green state."
+
+      - alert: ElasticsearchHighHeapUsage
+        expr: |
+          (
+            elasticsearch_jvm_memory_used_bytes{area="heap"}
+            /
+            elasticsearch_jvm_memory_max_bytes{area="heap"}
+          ) * 100 > 85
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "High Elasticsearch JVM heap usage"
+          description: "JVM heap usage is above 85% on node {{ $labels.name }}."
+
+      - alert: ElasticsearchLowDiskSpace
+        expr: |
+          (
+            elasticsearch_filesystem_data_available_bytes
+            /
+            elasticsearch_filesystem_data_size_bytes
+          ) * 100 < 15
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Low Elasticsearch disk space"
+          description: "Available disk space is below 15% on node {{ $labels.name }}."
