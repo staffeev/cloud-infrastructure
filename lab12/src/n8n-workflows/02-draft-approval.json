@@ -4,7 +4,7 @@
     {
       "parameters": {
         "httpMethod": "POST",
-        "path": "dobrye-ruki/draft-review",
+        "path": "dobrye-ruki-approval-review",
         "responseMode": "responseNode",
         "options": {}
       },
@@ -148,7 +148,7 @@
     {
       "parameters": {
         "httpMethod": "GET",
-        "path": "dobrye-ruki/draft-preview",
+        "path": "dobrye-ruki-approval-preview",
         "responseMode": "responseNode",
         "options": {}
       },

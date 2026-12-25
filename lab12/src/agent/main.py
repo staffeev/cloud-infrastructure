@@ -7,6 +7,7 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+import traceback
 
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
@@ -59,20 +60,40 @@ async def call_mcp(url: str, tool: str, arguments: dict | None = None) -> Any:
         async with ClientSession(read_stream, write_stream) as session:
             await session.initialize()
             result = await session.call_tool(tool, arguments or {})
+
             if result.isError:
-                raise RuntimeError(f"MCP tool {tool} вернул ошибку")
+                details = []
+                for item in result.content or []:
+                    if hasattr(item, "text"):
+                        details.append(item.text)
+                raise RuntimeError(
+                    f"MCP tool {tool} вернул ошибку: {'; '.join(details)}"
+                )
+
             structured = getattr(result, "structuredContent", None)
+
             if structured is not None:
+                # MCP может оборачивать строку или список в {"result": ...}.
+                if (
+                    isinstance(structured, dict)
+                    and set(structured.keys()) == {"result"}
+                ):
+                    return structured["result"]
+
                 return structured
+
             if not result.content:
                 return None
+
             item = result.content[0]
+
             if hasattr(item, "text"):
                 raw = item.text
                 try:
                     return json.loads(raw)
                 except (ValueError, TypeError):
                     return raw
+
             return getattr(item, "model_dump", lambda: str(item))()
 
 def parse_json(text: str) -> dict:
@@ -244,16 +265,47 @@ async def analyze(body: AnalyzeRequest):
     try:
         if not body.request_id.strip():
             raise HTTPException(status_code=400, detail="request_id обязателен")
-        request = await call_mcp(CRM_URL, "get_event_request", {"request_id": body.request_id})
+        request = await call_mcp(
+            CRM_URL, "get_event_request",
+            {"request_id": body.request_id}
+        )
+        print(
+            f"[DEBUG] request: type={type(request).__name__}, "
+            f"value={repr(request)[:1500]}",
+            flush=True
+        )
+
         if not isinstance(request, dict):
             raise RuntimeError("CRM MCP вернул некорректную заявку")
-        skills = sorted({s for p in request.get("positions", []) for s in p.get("skills", [])})
-        candidates = await call_mcp(CRM_URL, "get_volunteer_candidates", {
-            "event_date": request["event_date"], "required_skills": skills
+
+        skills = sorted({
+            s for p in request.get("positions", [])
+            for s in p.get("skills", [])
         })
+
+        candidates = await call_mcp(
+            CRM_URL, "get_volunteer_candidates",
+            {"event_date": request["event_date"], "required_skills": skills}
+        )
+        print(
+            f"[DEBUG] candidates: type={type(candidates).__name__}, "
+            f"value={repr(candidates)[:2000]}",
+            flush=True
+        )
+
         policy = await call_mcp(KNOWLEDGE_URL, "get_staffing_policy", {})
+        print(
+            f"[DEBUG] policy: type={type(policy).__name__}, "
+            f"value={repr(policy)[:1000]}",
+            flush=True
+        )
+
         if not isinstance(candidates, list) or not isinstance(policy, str):
-            raise RuntimeError("Не удалось получить кандидатов или правила")
+            raise RuntimeError(
+                f"Некорректные типы MCP-ответов: "
+                f"candidates={type(candidates).__name__}, "
+                f"policy={type(policy).__name__}"
+            )
         ai_plan = await make_ai_draft(request, candidates, policy)
         checked = validate_plan(ai_plan, request, candidates)
         saved = await call_mcp(CRM_URL, "save_staffing_draft", {
@@ -274,6 +326,7 @@ async def analyze(body: AnalyzeRequest):
         REQUESTS.labels(result="error").inc()
         raise
     except Exception as exc:
+        traceback.print_exc()
         ERRORS.inc()
         REQUESTS.labels(result="error").inc()
         raise HTTPException(status_code=502, detail=str(exc))
