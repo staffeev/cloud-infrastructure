@@ -14,6 +14,7 @@ services:
       - gitlab_logs:/var/log/gitlab
       - gitlab_data:/var/opt/gitlab
       - ./src/gitlab/gitlab.rb:/etc/gitlab/gitlab.rb:ro
+      - ./src/gitlab/initializers/00_swd_http.rb:/opt/gitlab/embedded/service/gitlab-rails/config/initializers/00_swd_http.rb:ro
     expose:
       - "80"
       - "22"
