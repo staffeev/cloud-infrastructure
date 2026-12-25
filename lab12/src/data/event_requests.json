@@ -46,6 +46,194 @@
         }
       ],
       "notes": "Нужны вежливые волонтёры; на регистрации желателен опыт работы с посетителями. Один координатор должен иметь опыт координации."
+    },
+    "REQ-2026-002": {
+      "request_id": "REQ-2026-002",
+      "organization": "Организаторы: Городской форум добровольцев",
+      "event_name": "Форум добровольцев",
+      "event_date": "2027-01-17",
+      "location": "Санкт-Петербург, площадка: Форум добровольцев",
+      "start_time": "09:00",
+      "end_time": "16:00",
+      "expected_visitors": 100,
+      "positions": [
+        {
+          "role": "Координатор площадки",
+          "count": 1,
+          "skills": [
+            "coordination"
+          ],
+          "shift_hours": 7
+        },
+        {
+          "role": "Регистрация участников",
+          "count": 3,
+          "skills": [
+            "registration",
+            "communication"
+          ],
+          "shift_hours": 5
+        },
+        {
+          "role": "Навигация",
+          "count": 4,
+          "skills": [
+            "communication"
+          ],
+          "shift_hours": 4
+        },
+        {
+          "role": "Помощь на точках раздельного сбора",
+          "count": 3,
+          "skills": [
+            "eco",
+            "communication"
+          ],
+          "shift_hours": 5
+        }
+      ],
+      "notes": "Демонстрационная заявка для проверки мониторинга автоматизации волонтёрской расстановки."
+    },
+    "REQ-2026-003": {
+      "request_id": "REQ-2026-003",
+      "organization": "Организаторы: Фестиваль городских инициатив",
+      "event_name": "Городские инициативы",
+      "event_date": "2027-01-17",
+      "location": "Санкт-Петербург, площадка: Городские инициативы",
+      "start_time": "09:00",
+      "end_time": "16:00",
+      "expected_visitors": 160,
+      "positions": [
+        {
+          "role": "Координатор площадки",
+          "count": 1,
+          "skills": [
+            "coordination"
+          ],
+          "shift_hours": 7
+        },
+        {
+          "role": "Регистрация участников",
+          "count": 3,
+          "skills": [
+            "registration",
+            "communication"
+          ],
+          "shift_hours": 5
+        },
+        {
+          "role": "Навигация",
+          "count": 4,
+          "skills": [
+            "communication"
+          ],
+          "shift_hours": 4
+        },
+        {
+          "role": "Помощь на точках раздельного сбора",
+          "count": 3,
+          "skills": [
+            "eco",
+            "communication"
+          ],
+          "shift_hours": 5
+        }
+      ],
+      "notes": "Демонстрационная заявка для проверки мониторинга автоматизации волонтёрской расстановки."
+    },
+    "REQ-2026-004": {
+      "request_id": "REQ-2026-004",
+      "organization": "Организаторы: Экологическая акция",
+      "event_name": "Экоакция",
+      "event_date": "2027-01-17",
+      "location": "Санкт-Петербург, площадка: Экоакция",
+      "start_time": "09:00",
+      "end_time": "16:00",
+      "expected_visitors": 220,
+      "positions": [
+        {
+          "role": "Координатор площадки",
+          "count": 1,
+          "skills": [
+            "coordination"
+          ],
+          "shift_hours": 7
+        },
+        {
+          "role": "Регистрация участников",
+          "count": 3,
+          "skills": [
+            "registration",
+            "communication"
+          ],
+          "shift_hours": 5
+        },
+        {
+          "role": "Навигация",
+          "count": 4,
+          "skills": [
+            "communication"
+          ],
+          "shift_hours": 4
+        },
+        {
+          "role": "Помощь на точках раздельного сбора",
+          "count": 3,
+          "skills": [
+            "eco",
+            "communication"
+          ],
+          "shift_hours": 5
+        }
+      ],
+      "notes": "Демонстрационная заявка для проверки мониторинга автоматизации волонтёрской расстановки."
+    },
+    "REQ-2026-005": {
+      "request_id": "REQ-2026-005",
+      "organization": "Организаторы: День открытых дверей волонтёрского центра",
+      "event_name": "День волонтёра",
+      "event_date": "2027-01-17",
+      "location": "Санкт-Петербург, площадка: День волонтёра",
+      "start_time": "09:00",
+      "end_time": "16:00",
+      "expected_visitors": 280,
+      "positions": [
+        {
+          "role": "Координатор площадки",
+          "count": 1,
+          "skills": [
+            "coordination"
+          ],
+          "shift_hours": 7
+        },
+        {
+          "role": "Регистрация участников",
+          "count": 3,
+          "skills": [
+            "registration",
+            "communication"
+          ],
+          "shift_hours": 5
+        },
+        {
+          "role": "Навигация",
+          "count": 4,
+          "skills": [
+            "communication"
+          ],
+          "shift_hours": 4
+        },
+        {
+          "role": "Помощь на точках раздельного сбора",
+          "count": 3,
+          "skills": [
+            "eco",
+            "communication"
+          ],
+          "shift_hours": 5
+        }
+      ],
+      "notes": "Демонстрационная заявка для проверки мониторинга автоматизации волонтёрской расстановки."
     }
   }
 }

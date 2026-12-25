@@ -1,24 +1,28 @@
 {
   "uid": "dobrye-ruki-staffing",
-  "title": "Добрые руки · Автоматизация расстановки",
+  "title": "Добрые руки | Центр мониторинга",
+  "description": "Мониторинг автоматизации расстановки волонтёров: бизнес-процесс, AI-агент и инфраструктура.",
   "schemaVersion": 41,
+  "version": 4,
   "timezone": "browser",
   "refresh": "10s",
   "time": {
-    "from": "now-30m",
+    "from": "now-24h",
     "to": "now"
   },
   "tags": [
     "dobrye-ruki",
     "n8n",
-    "staffing"
+    "staffing",
+    "ai"
   ],
+  "graphTooltip": 1,
   "panels": [
     {
       "id": 1,
-      "type": "timeseries",
-      "title": "Успешно обработанные заявки",
-      "description": "Количество успешных черновиков, созданных агентом.",
+      "type": "stat",
+      "title": "Всего обработок",
+      "description": "Общее количество успешных и неуспешных обращений к агенту за выбранный период.",
       "datasource": {
         "type": "prometheus",
         "uid": "prom-dobrye-ruki"
@@ -26,36 +30,105 @@
       "gridPos": {
         "x": 0,
         "y": 0,
-        "w": 12,
-        "h": 9
+        "w": 6,
+        "h": 4
       },
       "targets": [
         {
           "refId": "A",
-          "expr": "dobrye_ruki_staffing_requests_total{result=\"success\"}",
-          "legendFormat": "Успешно"
+          "expr": "sum(increase(dobrye_ruki_staffing_requests_total[$__range])) or vector(0)",
+          "instant": true
         }
       ],
       "fieldConfig": {
         "defaults": {
           "unit": "short",
-          "min": 0,
-          "decimals": 0
-        }
+          "decimals": 0,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
       },
       "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom",
-          "showLegend": true
-        }
+        "colorMode": "background",
+        "graphMode": "area",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        },
+        "textMode": "auto"
       }
     },
     {
       "id": 2,
-      "type": "timeseries",
-      "title": "Ошибки подготовки",
-      "description": "Ошибки MCP, AI-провайдера, валидации и сохранения черновика.",
+      "type": "stat",
+      "title": "Успешные обработки",
+      "description": "Количество успешно подготовленных черновиков расстановки за выбранный период.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prom-dobrye-ruki"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(increase(dobrye_ruki_staffing_requests_total{result=\"success\"}[$__range])) or vector(0)",
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "green"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "area",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        },
+        "textMode": "auto"
+      }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Ошибки обработки",
+      "description": "Количество неуспешных обращений к агенту за выбранный период.",
       "datasource": {
         "type": "prometheus",
         "uid": "prom-dobrye-ruki"
@@ -63,13 +136,124 @@
       "gridPos": {
         "x": 12,
         "y": 0,
-        "w": 12,
-        "h": 9
+        "w": 6,
+        "h": 4
       },
       "targets": [
         {
           "refId": "A",
-          "expr": "dobrye_ruki_staffing_errors_total",
+          "expr": "sum(increase(dobrye_ruki_staffing_requests_total{result=\"error\"}[$__range])) or vector(0)",
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "area",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        },
+        "textMode": "auto"
+      }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Заявки в обработке",
+      "description": "Текущее количество незавершённых операций подготовки расстановки.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prom-dobrye-ruki"
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(dobrye_ruki_staffing_in_progress) or vector(0)",
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        },
+        "textMode": "auto"
+      }
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Динамика обработки заявок",
+      "description": "Количество успешных и неуспешных обработок по временным интервалам.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prom-dobrye-ruki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(increase(dobrye_ruki_staffing_requests_total{result=\"success\"}[5m])) or vector(0)",
+          "legendFormat": "Успешные обработки"
+        },
+        {
+          "refId": "B",
+          "expr": "sum(increase(dobrye_ruki_staffing_requests_total{result=\"error\"}[5m])) or vector(0)",
           "legendFormat": "Ошибки"
         }
       ],
@@ -77,50 +261,256 @@
         "defaults": {
           "unit": "short",
           "min": 0,
-          "decimals": 0
-        }
+          "decimals": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "smooth",
+            "lineWidth": 2,
+            "fillOpacity": 15,
+            "showPoints": "auto"
+          }
+        },
+        "overrides": []
       },
       "options": {
         "legend": {
           "displayMode": "list",
           "placement": "bottom",
           "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
         }
       }
     },
     {
-      "id": 3,
+      "id": 6,
       "type": "timeseries",
-      "title": "Длительность последней обработки",
-      "description": "Время полного цикла: получение данных MCP, AI-черновик, валидация и сохранение.",
+      "title": "Согласования планов",
+      "description": "Распределение решений координатора: утверждения и отклонения.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prom-dobrye-ruki"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 4,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (decision) (increase(dobrye_ruki_staffing_reviews_total[5m]))",
+          "legendFormat": "{{decision}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "decimals": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 1,
+            "fillOpacity": 65
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Время подготовки расстановки",
+      "description": "Последняя зарегистрированная длительность обработки заявки агентом.",
       "datasource": {
         "type": "prometheus",
         "uid": "prom-dobrye-ruki"
       },
       "gridPos": {
         "x": 0,
-        "y": 9,
-        "w": 24,
-        "h": 9
+        "y": 12,
+        "w": 12,
+        "h": 8
       },
       "targets": [
         {
           "refId": "A",
           "expr": "dobrye_ruki_staffing_last_duration_seconds",
-          "legendFormat": "Секунды"
+          "legendFormat": "Время обработки"
         }
       ],
       "fieldConfig": {
         "defaults": {
           "unit": "s",
-          "min": 0
-        }
+          "min": 0,
+          "decimals": 2,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 15,
+            "showPoints": "always"
+          }
+        },
+        "overrides": []
       },
       "options": {
         "legend": {
           "displayMode": "list",
           "placement": "bottom",
           "showLegend": true
+        },
+        "tooltip": {
+          "mode": "single"
+        }
+      }
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "Доступность компонентов",
+      "description": "Статус целей мониторинга Prometheus: 1 — доступен, 0 — недоступен.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prom-dobrye-ruki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 20,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "up",
+          "legendFormat": "{{job}} — {{instance}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "max": 1,
+          "decimals": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 20,
+            "showPoints": "always",
+            "spanNulls": false
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "Память n8n и задержка Event Loop",
+      "description": "Потребление памяти процессом n8n и задержка обработки событий Node.js.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prom-dobrye-ruki"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 20,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "n8n_process_resident_memory_bytes",
+          "legendFormat": "Память процесса"
+        },
+        {
+          "refId": "B",
+          "expr": "n8n_nodejs_eventloop_lag_p99_seconds",
+          "legendFormat": "Event Loop p99"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 10
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Память процесса"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "bytes"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Event Loop p99"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "s"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi"
         }
       }
     }
