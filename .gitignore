@@ -3,3 +3,7 @@ vkr/
 __pycache__/
 *.py[cod]
 .env
+*.key
+*.crt
+**/src/nginx/certs/*
+**/src/generated/

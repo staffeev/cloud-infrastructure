@@ -1,0 +1,5 @@
+services:
+  runner-static:
+    privileged: true
+    environment:
+      RUNNER_CONCURRENT: ${STATIC_RUNNER_CONCURRENT:-2}

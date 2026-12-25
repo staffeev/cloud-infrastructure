@@ -1,0 +1,24 @@
+groups:
+  - name: nginx-edge
+    rules:
+      - alert: NginxHighActiveConnections
+        expr: nginx_connections_active > 150
+        for: 2m
+        labels: {severity: warning}
+        annotations:
+          summary: "Высокое число активных соединений nginx"
+          description: "Активных соединений больше 150 в течение 2 минут."
+      - alert: NginxRequestRateSpike
+        expr: rate(nginx_http_requests_total[5m]) > 100
+        for: 3m
+        labels: {severity: warning}
+        annotations:
+          summary: "Резкий рост запросов к nginx"
+          description: "Средняя скорость запросов выше 100 в секунду."
+      - alert: NginxHighWaitingConnections
+        expr: nginx_connections_waiting > 80
+        for: 2m
+        labels: {severity: critical}
+        annotations:
+          summary: "Очередь ожидающих соединений nginx"
+          description: "Число ожидающих keep-alive соединений выше 80."

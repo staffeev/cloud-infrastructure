@@ -1,0 +1,24 @@
+concurrent = 3
+check_interval = 3
+shutdown_timeout = 0
+
+[[runners]]
+  name = "lab10-kubernetes-ephemeral"
+  url = "https://gitlab.local"
+  tls-ca-file = "/etc/gitlab-runner/ca.crt"
+  token = "__K8S_RUNNER_TOKEN__"
+  executor = "kubernetes"
+  clone_url = "https://gitlab.local"
+  [runners.kubernetes]
+    namespace = "lab10-ci"
+    image = "python:3.12-slim"
+    privileged = false
+    poll_timeout = 600
+    cpu_request = "250m"
+    memory_request = "256Mi"
+    cpu_limit = "1"
+    memory_limit = "1Gi"
+    helper_cpu_request = "100m"
+    helper_memory_request = "128Mi"
+    service_account = "gitlab-runner"
+    host_aliases = [{ ip = "172.31.10.11", hostnames = ["gitlab.local"] }]

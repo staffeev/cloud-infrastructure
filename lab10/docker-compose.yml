@@ -1,0 +1,188 @@
+services:
+  gitlab:
+    image: gitlab/gitlab-ce:18.6.2-ce.0
+    container_name: lab10-gitlab
+    hostname: gitlab
+    restart: unless-stopped
+    shm_size: "256m"
+    environment:
+      GITLAB_OMNIBUS_CONFIG: "from_file('/etc/gitlab/gitlab.rb')"
+      GITLAB_ROOT_PASSWORD: ${GITLAB_ROOT_PASSWORD:?Run ./src/scripts/init-secrets.sh first}
+      KEYCLOAK_GITLAB_CLIENT_SECRET: ${KEYCLOAK_GITLAB_CLIENT_SECRET:?}
+    volumes:
+      - gitlab_config:/etc/gitlab
+      - gitlab_logs:/var/log/gitlab
+      - gitlab_data:/var/opt/gitlab
+      - ./src/gitlab/gitlab.rb:/etc/gitlab/gitlab.rb:ro
+    expose:
+      - "80"
+      - "22"
+      - "5000"
+    ports:
+      - "127.0.0.1:${GITLAB_SSH_PORT:-2222}:22"
+    networks:
+      lab10_net:
+        ipv4_address: 172.31.10.10
+        aliases: [gitlab]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1/-/health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 20
+      start_period: 8m
+    deploy:
+      resources:
+        limits:
+          memory: 6G
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.3.3
+    container_name: lab10-keycloak
+    restart: unless-stopped
+    entrypoint: ["/bin/bash", "/opt/keycloak/bin/start-lab10.sh"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USER:?}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?}
+      KC_HTTP_ENABLED: "true"
+      KC_HTTP_PORT: "8081"
+      KC_HOSTNAME: "http://keycloak.local:8081"
+      KC_HOSTNAME_STRICT: "false"
+      KC_HEALTH_ENABLED: "true"
+      KEYCLOAK_GITLAB_CLIENT_SECRET: ${KEYCLOAK_GITLAB_CLIENT_SECRET:?}
+      KEYCLOAK_GRAFANA_CLIENT_SECRET: ${KEYCLOAK_GRAFANA_CLIENT_SECRET:?}
+      KEYCLOAK_TEST_USER: ${KEYCLOAK_TEST_USER:?}
+      KEYCLOAK_TEST_PASSWORD: ${KEYCLOAK_TEST_PASSWORD:?}
+    volumes:
+      - keycloak_data:/opt/keycloak/data
+      - ./src/keycloak/start-lab10.sh:/opt/keycloak/bin/start-lab10.sh:ro
+      - ./src/keycloak/import:/opt/keycloak/data/import
+    ports:
+      - "127.0.0.1:8081:8081"
+    networks:
+      lab10_net:
+        ipv4_address: 172.31.10.12
+        aliases: [keycloak.local]
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c '</dev/tcp/127.0.0.1/8081'"]
+      interval: 15s
+      timeout: 5s
+      retries: 30
+      start_period: 90s
+
+  nginx:
+    image: nginx:1.28.0-alpine
+    container_name: lab10-nginx
+    restart: unless-stopped
+    depends_on:
+      gitlab:
+        condition: service_started
+    ports:
+      - "80:80"
+      - "443:443"
+      - "5050:5050"
+    volumes:
+      - ./src/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./src/nginx/conf.d:/etc/nginx/conf.d:ro
+      - ./src/nginx/certs:/etc/nginx/certs:ro
+    networks:
+      lab10_net:
+        ipv4_address: 172.31.10.11
+        aliases: [gitlab.local]
+    healthcheck:
+      test: ["CMD", "nginx", "-t"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  grafana:
+    image: grafana/grafana:12.2.1
+    container_name: lab10-grafana
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:?}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?}
+      GF_SERVER_ROOT_URL: "http://localhost:3000/"
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+      GF_AUTH_GENERIC_OAUTH_ENABLED: "true"
+      GF_AUTH_GENERIC_OAUTH_NAME: "Keycloak"
+      GF_AUTH_GENERIC_OAUTH_ALLOW_SIGN_UP: "true"
+      GF_AUTH_GENERIC_OAUTH_CLIENT_ID: "grafana"
+      GF_AUTH_GENERIC_OAUTH_CLIENT_SECRET: ${KEYCLOAK_GRAFANA_CLIENT_SECRET:?}
+      GF_AUTH_GENERIC_OAUTH_SCOPES: "openid profile email"
+      GF_AUTH_GENERIC_OAUTH_AUTH_URL: "http://keycloak.local:8081/realms/volunteer/protocol/openid-connect/auth"
+      GF_AUTH_GENERIC_OAUTH_TOKEN_URL: "http://keycloak.local:8081/realms/volunteer/protocol/openid-connect/token"
+      GF_AUTH_GENERIC_OAUTH_API_URL: "http://keycloak.local:8081/realms/volunteer/protocol/openid-connect/userinfo"
+      GF_AUTH_GENERIC_OAUTH_LOGIN_ATTRIBUTE_PATH: "preferred_username"
+      GF_AUTH_GENERIC_OAUTH_EMAIL_ATTRIBUTE_PATH: "email"
+      GF_AUTH_GENERIC_OAUTH_NAME_ATTRIBUTE_PATH: "name"
+      GF_AUTH_GENERIC_OAUTH_ROLE_ATTRIBUTE_PATH: "contains(realm_access.roles[*], 'grafana-admin') && 'Admin' || 'Viewer'"
+      GF_AUTH_GENERIC_OAUTH_ALLOW_ASSIGN_GRAFANA_ADMIN: "true"
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./src/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./src/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    networks: [lab10_net]
+    depends_on: [keycloak, prometheus]
+
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    container_name: lab10-prometheus
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --web.enable-lifecycle
+    ports:
+      - "127.0.0.1:9090:9090"
+    volumes:
+      - ./src/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./src/prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - prometheus_data:/prometheus
+    networks: [lab10_net]
+    depends_on: [nginx, nginx-exporter]
+
+  nginx-exporter:
+    image: nginx/nginx-prometheus-exporter:1.4.2
+    container_name: lab10-nginx-exporter
+    restart: unless-stopped
+    command: ["--nginx.scrape-uri=http://nginx:8080/stub_status"]
+    expose: ["9113"]
+    networks: [lab10_net]
+    depends_on: [nginx]
+
+  runner-static:
+    image: gitlab/gitlab-runner:v18.6.2
+    container_name: lab10-runner-static
+    restart: unless-stopped
+    environment:
+      STATIC_RUNNER_TOKEN: ${STATIC_RUNNER_TOKEN:-}
+    entrypoint: ["/bin/bash", "/runner-entrypoint/register-and-run.sh"]
+    volumes:
+      - ./src/runners/static/register-and-run.sh:/runner-entrypoint/register-and-run.sh:ro
+      - static_runner_config:/etc/gitlab-runner
+      - ./src/nginx/certs/gitlab.local.crt:/etc/gitlab-runner/certs/gitlab.local.crt:ro
+      - /var/run/docker.sock:/var/run/docker.sock
+    networks: [lab10_net]
+    depends_on:
+      nginx:
+        condition: service_started
+    profiles: ["runners"]
+
+volumes:
+  gitlab_config:
+  gitlab_logs:
+  gitlab_data:
+  keycloak_data:
+  grafana_data:
+  prometheus_data:
+  static_runner_config:
+
+networks:
+  lab10_net:
+    name: lab10_net
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.31.10.0/24
