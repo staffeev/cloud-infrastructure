@@ -1,0 +1,128 @@
+{
+  "uid": "dobrye-ruki-staffing",
+  "title": "Добрые руки · Автоматизация расстановки",
+  "schemaVersion": 41,
+  "timezone": "browser",
+  "refresh": "10s",
+  "time": {
+    "from": "now-30m",
+    "to": "now"
+  },
+  "tags": [
+    "dobrye-ruki",
+    "n8n",
+    "staffing"
+  ],
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Успешно обработанные заявки",
+      "description": "Количество успешных черновиков, созданных агентом.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prom-dobrye-ruki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "dobrye_ruki_staffing_requests_total{result=\"success\"}",
+          "legendFormat": "Успешно"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "decimals": 0
+        }
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        }
+      }
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Ошибки подготовки",
+      "description": "Ошибки MCP, AI-провайдера, валидации и сохранения черновика.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prom-dobrye-ruki"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "dobrye_ruki_staffing_errors_total",
+          "legendFormat": "Ошибки"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "decimals": 0
+        }
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        }
+      }
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Длительность последней обработки",
+      "description": "Время полного цикла: получение данных MCP, AI-черновик, валидация и сохранение.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prom-dobrye-ruki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 9,
+        "w": 24,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "dobrye_ruki_staffing_last_duration_seconds",
+          "legendFormat": "Секунды"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0
+        }
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        }
+      }
+    }
+  ]
+}

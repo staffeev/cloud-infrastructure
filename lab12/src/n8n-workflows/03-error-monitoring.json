@@ -1,0 +1,83 @@
+{
+  "name": "03 — Добрые руки: журнал ошибок",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "45302b88-c8bf-443c-b1b2-da1749cbdcf3",
+      "name": "Ошибка любого workflow",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        220,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const e=$json.execution??{};\nconst last=e.lastNodeExecuted??'unknown';\nconst err=e.error??$json.error??{};\nreturn [{json:{workflow:$json.workflow?.name??'unknown',execution_id:String(e.id??''),node:last,message:String(err.message??err.description??'Workflow failed')}}];"
+      },
+      "id": "bdaf60fa-d17d-4f2b-b56f-a11a5c65944b",
+      "name": "Нормализовать событие ошибки",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        470,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://agent:8095/audit/error",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { workflow:$json.workflow, execution_id:$json.execution_id, node:$json.node, message:$json.message } }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "ac680815-45db-4cf5-8bcc-308b7a8903cf",
+      "name": "Записать ошибку в журнал",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        760,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Ошибка любого workflow": {
+      "main": [
+        [
+          {
+            "node": "Нормализовать событие ошибки",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Нормализовать событие ошибки": {
+      "main": [
+        [
+          {
+            "node": "Записать ошибку в журнал",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true
+  },
+  "versionId": "17a14a1d-5097-4580-9520-df1e94343961",
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "tags": []
+}

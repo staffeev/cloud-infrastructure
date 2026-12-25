@@ -1,0 +1,336 @@
+{
+  "name": "01 — Добрые руки: заявка и подготовка черновика",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "dobrye-ruki/staffing-request",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "814c0fc8-e7f8-48be-95f3-0cb3550c7008",
+      "name": "Входящая заявка",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        200,
+        300
+      ],
+      "webhookId": "90455039-dec9-4ab8-aaaa-ef1674635a0e"
+    },
+    {
+      "parameters": {
+        "jsCode": "const body = $json.body ?? $json;\nconst request_id = String(body.request_id ?? body.requestId ?? '').trim();\nconst received_at = new Date().toISOString();\nconst valid = /^REQ-[0-9]{4}-[0-9]{3}$/.test(request_id);\nreturn [{json:{request_id, received_at, valid, error: valid ? null : 'Ожидается request_id вида REQ-2026-001'}}];"
+      },
+      "id": "21905b7c-92c9-46d1-b8d8-a289ca96e8f9",
+      "name": "Нормализовать и проверить запрос",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        420,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "92290860-a78c-4fb4-9951-5cc8c0f8013c",
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "b5c4d0dc-0c56-43c0-9d55-4b52a9945ca5",
+      "name": "Запрос корректен?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        650,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://agent:8095/analyze",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { request_id: $json.request_id } }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "5cb1b6f0-5af0-4462-9537-37e1760f526a",
+      "name": "AI Agent — подготовить черновик",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        900,
+        180
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
+    },
+    {
+      "parameters": {
+        "jsCode": "const result = $json.body ?? $json;\nconst plan = result.plan ?? {};\nconst positions = Array.isArray(plan.positions) ? plan.positions : [];\nconst shortage = positions.reduce((sum, p) => sum + Number(p.shortage ?? 0), 0);\nconst assigned = positions.reduce((sum, p) => sum + (p.volunteer_ids ?? []).length, 0);\nreturn [{json:{...result, shortage_total:shortage, assigned_total:assigned, roles_total:positions.length,\n  outcome:shortage > 0 ? 'needs_coordinator_attention' : 'draft_ready'}}];"
+      },
+      "id": "b589a859-abd8-4fa9-ab16-26b281d95f4c",
+      "name": "Сформировать сводку",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1150,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "df43f6ae-efc2-4e26-8fcd-a8e2ea665cbf",
+              "leftValue": "={{ $json.shortage_total }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "8da19274-0bb9-4d87-927f-83e55655a7a4",
+      "name": "Есть дефицит волонтёров?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1390,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{json:{...$json, message:'Черновик сохранён, но есть незакрытые роли. Координатору нужно проверить дефицит.', human_approval_required:true}}];"
+      },
+      "id": "e12762aa-add5-474b-a0f7-8ae4bc3062a0",
+      "name": "Ответ: требуется внимание координатора",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1630,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{json:{...$json, message:'Черновик расстановки сохранён и ожидает утверждения координатором.', human_approval_required:true}}];"
+      },
+      "id": "d70149e9-3f57-4b33-ab1b-d39e4b353fe5",
+      "name": "Ответ: черновик готов",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1630,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{json:{status:'rejected', error:$json.error, received_at:$json.received_at}}];"
+      },
+      "id": "49839517-17b2-40f2-aaf6-d8538a1d17e3",
+      "name": "Ответ: некорректная заявка",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        900,
+        470
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "b6e68361-0e0c-47bf-b8a9-2270b018a3a4",
+      "name": "Вернуть результат",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        1870,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {
+          "responseCode": 400
+        }
+      },
+      "id": "8d8419d2-6c08-47d3-83fe-a92e2d14bc2c",
+      "name": "Вернуть ошибку валидации",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        1150,
+        470
+      ]
+    }
+  ],
+  "connections": {
+    "Входящая заявка": {
+      "main": [
+        [
+          {
+            "node": "Нормализовать и проверить запрос",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Нормализовать и проверить запрос": {
+      "main": [
+        [
+          {
+            "node": "Запрос корректен?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Запрос корректен?": {
+      "main": [
+        [
+          {
+            "node": "AI Agent — подготовить черновик",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Ответ: некорректная заявка",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent — подготовить черновик": {
+      "main": [
+        [
+          {
+            "node": "Сформировать сводку",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Сформировать сводку": {
+      "main": [
+        [
+          {
+            "node": "Есть дефицит волонтёров?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Есть дефицит волонтёров?": {
+      "main": [
+        [
+          {
+            "node": "Ответ: требуется внимание координатора",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Ответ: черновик готов",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ответ: требуется внимание координатора": {
+      "main": [
+        [
+          {
+            "node": "Вернуть результат",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ответ: черновик готов": {
+      "main": [
+        [
+          {
+            "node": "Вернуть результат",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ответ: некорректная заявка": {
+      "main": [
+        [
+          {
+            "node": "Вернуть ошибку валидации",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true
+  },
+  "versionId": "53ef09e4-19ca-4a98-a8b4-dfc08161a32f",
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "tags": []
+}

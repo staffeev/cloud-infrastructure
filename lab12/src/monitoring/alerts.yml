@@ -1,0 +1,27 @@
+groups:
+  - name: dobrye-ruki-staffing
+    rules:
+      - alert: StaffingWorkflowErrors
+        expr: increase(dobrye_ruki_staffing_errors_total[10m]) >= 2
+        for: 30s
+        labels:
+          severity: warning
+        annotations:
+          summary: "Повторяются ошибки подготовки расстановки"
+          description: "За 10 минут произошло не менее двух ошибок. Проверьте n8n, MCP и настройки LLM."
+      - alert: StaffingWorkflowSlow
+        expr: dobrye_ruki_staffing_last_duration_seconds > 30
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Подготовка расстановки занимает больше 30 секунд"
+          description: "Проверьте задержку AI-провайдера и доступность MCP-серверов."
+      - alert: StaffingWorkflowUnavailable
+        expr: up{job="staffing-agent"} == 0
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "Экспортёр/AI-агент недоступен"
+          description: "Prometheus не может получить метрики агента."

@@ -1,0 +1,8 @@
+# Pin Pydantic to a version compatible with MCP 1.12.4 internals.
+pydantic==2.13.5
+mcp==1.12.4
+fastapi==0.115.12
+uvicorn[standard]==0.34.2
+openai==1.78.1
+prometheus-client==0.22.0
+httpx==0.28.1

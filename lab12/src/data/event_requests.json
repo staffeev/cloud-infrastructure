@@ -1,0 +1,51 @@
+{
+  "requests": {
+    "REQ-2026-001": {
+      "request_id": "REQ-2026-001",
+      "organization": "Городской экологический фестиваль (демо)",
+      "event_name": "ЭкоФест: городской субботник",
+      "event_date": "2027-01-17",
+      "location": "Санкт-Петербург, демо-площадка",
+      "start_time": "09:00",
+      "end_time": "16:00",
+      "expected_visitors": 240,
+      "positions": [
+        {
+          "role": "Координатор площадки",
+          "count": 1,
+          "skills": [
+            "coordination"
+          ],
+          "shift_hours": 7
+        },
+        {
+          "role": "Регистрация участников",
+          "count": 3,
+          "skills": [
+            "registration",
+            "communication"
+          ],
+          "shift_hours": 5
+        },
+        {
+          "role": "Навигация",
+          "count": 4,
+          "skills": [
+            "communication"
+          ],
+          "shift_hours": 4
+        },
+        {
+          "role": "Помощь на точках раздельного сбора",
+          "count": 3,
+          "skills": [
+            "eco",
+            "communication"
+          ],
+          "shift_hours": 5
+        }
+      ],
+      "notes": "Нужны вежливые волонтёры; на регистрации желателен опыт работы с посетителями. Один координатор должен иметь опыт координации."
+    }
+  }
+}

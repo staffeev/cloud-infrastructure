@@ -1,0 +1,400 @@
+{
+  "name": "02 — Добрые руки: утверждение черновика",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "dobrye-ruki/draft-review",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "24f3651b-d5f4-44f6-8c49-0dac876a2ec6",
+      "name": "Webhook — решение координатора",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        200,
+        300
+      ],
+      "webhookId": "e1a8a2f8-79a7-4957-bae5-257bf3f2ef94"
+    },
+    {
+      "parameters": {
+        "jsCode": "const body = $json.body ?? $json;\nconst request_id = String(body.request_id ?? '').trim();\nconst decision = String(body.decision ?? '').trim().toLowerCase();\nconst reviewer = String(body.reviewer ?? '').trim();\nconst comment = String(body.comment ?? '').trim();\nconst valid = /^REQ-[0-9]{4}-[0-9]{3}$/.test(request_id) && ['approve','reject'].includes(decision) && reviewer.length > 0;\nreturn [{json:{request_id,decision,reviewer,comment,valid,error:valid?null:'Нужны корректные request_id, decision=approve/reject и reviewer'}}];"
+      },
+      "id": "936d8e59-33bd-4549-8d09-de1b083e6d26",
+      "name": "Проверить решение",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        430,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "935d48bf-e65b-4454-b82c-c47302b4f81c",
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "1f4bb53d-847e-4c70-b4a7-ce53937f0a5d",
+      "name": "Решение корректно?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        670,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://agent:8095/review",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { request_id: $json.request_id, decision: $json.decision, reviewer: $json.reviewer, comment: $json.comment } }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "f2702e5b-ec89-4f5f-b200-32f1daac7f2d",
+      "name": "Сохранить решение через CRM MCP",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        920,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const r=$json.body??$json; return [{json:{ok:true,request_id:r.result?.request_id??r.request_id,status:r.status??r.result?.status,review:r.result?.review??null,message:'Решение координатора сохранено в CRM.'}}];"
+      },
+      "id": "033ac1a1-946d-41f7-8f17-d3902fa8ee20",
+      "name": "Подготовить подтверждение",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1170,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "e35e54f9-1f88-4c1d-8039-05891bba6ec6",
+      "name": "Ответить координатору",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        1410,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{json:{ok:false,status:'invalid_review',error:$json.error}}];"
+      },
+      "id": "b308a91f-d1a4-4632-8d22-afe7531a3eab",
+      "name": "Сформировать ошибку проверки",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        920,
+        460
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {
+          "responseCode": 400
+        }
+      },
+      "id": "5ad49062-7d38-4204-9f76-02cc59f90f4b",
+      "name": "Вернуть ошибку",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        1170,
+        460
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "dobrye-ruki/draft-preview",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "7f1aadae-426b-4fe6-81fa-f4f1fd8aedf3",
+      "name": "Webhook — просмотр черновика",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        200,
+        700
+      ],
+      "webhookId": "ca8cd576-a0d4-496c-9914-424cc4b0555b"
+    },
+    {
+      "parameters": {
+        "jsCode": "const query=$json.query??{};\nconst request_id=String(query.request_id??'').trim();\nconst valid=/^REQ-[0-9]{4}-[0-9]{3}$/.test(request_id);\nreturn [{json:{request_id,valid,error:valid?null:'Передайте query-параметр request_id вида REQ-2026-001'}}];"
+      },
+      "id": "dfa3ded1-a3f2-43dc-b125-9c1b7c4f3a79",
+      "name": "Проверить ID черновика",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        430,
+        700
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "7102d3ed-af1e-4514-bec5-c9f4c372688d",
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "5a496349-e767-44b3-9275-744da46728e9",
+      "name": "ID указан?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        670,
+        700
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ 'http://agent:8095/draft/' + $json.request_id }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "1cd67314-54c9-4041-93ae-c25fefffafcd",
+      "name": "Получить черновик",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        920,
+        620
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json.body ?? $json }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "6600cfbd-fd5d-4523-9bc2-ef914c8cda00",
+      "name": "Ответить с черновиком",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        1170,
+        620
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { error:$json.error } }}",
+        "options": {
+          "responseCode": 400
+        }
+      },
+      "id": "ed8f64ed-d3f9-4a40-a108-1256ceea8304",
+      "name": "Ответить: ID не указан",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        920,
+        820
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook — решение координатора": {
+      "main": [
+        [
+          {
+            "node": "Проверить решение",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Проверить решение": {
+      "main": [
+        [
+          {
+            "node": "Решение корректно?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Решение корректно?": {
+      "main": [
+        [
+          {
+            "node": "Сохранить решение через CRM MCP",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Сформировать ошибку проверки",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Сохранить решение через CRM MCP": {
+      "main": [
+        [
+          {
+            "node": "Подготовить подтверждение",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Подготовить подтверждение": {
+      "main": [
+        [
+          {
+            "node": "Ответить координатору",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Сформировать ошибку проверки": {
+      "main": [
+        [
+          {
+            "node": "Вернуть ошибку",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook — просмотр черновика": {
+      "main": [
+        [
+          {
+            "node": "Проверить ID черновика",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Проверить ID черновика": {
+      "main": [
+        [
+          {
+            "node": "ID указан?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "ID указан?": {
+      "main": [
+        [
+          {
+            "node": "Получить черновик",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Ответить: ID не указан",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Получить черновик": {
+      "main": [
+        [
+          {
+            "node": "Ответить с черновиком",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true
+  },
+  "versionId": "62d676a1-9b4c-456f-8378-00815bf1e7c9",
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "tags": []
+}
