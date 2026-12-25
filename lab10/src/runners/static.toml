@@ -1,0 +1,12 @@
+[[runners]]
+  limit = 1
+  request_concurrency = 1
+  [runners.docker]
+    image = "docker:28.5.2-cli"
+    privileged = true
+    network_mode = "dobroe-ruki-lab10-edge"
+    volumes = [
+      "/cache",
+      "dobrye-ruki-lab10-docker-client:/certs/client:ro",
+      "/home/staffeev/Documents/cloud-infrastructure/lab10/runtime/tls/lab10.crt:/etc/docker/certs.d/registry.local/ca.crt:ro"
+    ]

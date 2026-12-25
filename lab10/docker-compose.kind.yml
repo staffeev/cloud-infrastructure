@@ -1,0 +1,18 @@
+services:
+  nginx:
+    networks:
+      edge: {}
+      admin: {}
+      kind-edge:
+        ipv4_address: 172.29.111.2
+  runner-dynamic:
+    networks:
+      edge: {}
+      kind: {}
+
+networks:
+  kind:
+    external: true
+  kind-edge:
+    name: dobroe-ruki-lab10-kind-edge
+    external: true

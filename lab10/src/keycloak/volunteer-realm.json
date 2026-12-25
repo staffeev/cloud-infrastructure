@@ -1,0 +1,76 @@
+{
+  "realm": "volunteer",
+  "displayName": "Добрые руки",
+  "enabled": true,
+  "sslRequired": "external",
+  "registrationAllowed": false,
+  "resetPasswordAllowed": false,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "bruteForceProtected": true,
+  "clients": [
+    {
+      "clientId": "gitlab",
+      "name": "GitLab CE",
+      "protocol": "openid-connect",
+      "enabled": true,
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${GITLAB_OIDC_SECRET}",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "rootUrl": "https://gitlab.local",
+      "redirectUris": [
+        "https://gitlab.local/users/auth/openid_connect/callback"
+      ],
+      "webOrigins": [
+        "https://gitlab.local"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256"
+      }
+    },
+    {
+      "clientId": "grafana",
+      "name": "Grafana",
+      "protocol": "openid-connect",
+      "enabled": true,
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${GRAFANA_OIDC_SECRET}",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "rootUrl": "https://grafana.local",
+      "redirectUris": [
+        "https://grafana.local/login/generic_oauth"
+      ],
+      "webOrigins": [
+        "https://grafana.local"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256"
+      }
+    }
+  ],
+  "users": [
+    {
+      "username": "${KEYCLOAK_VOLUNTEER_USERNAME}",
+      "enabled": true,
+      "email": "volunteer@dobrye-ruki.local",
+      "emailVerified": true,
+      "firstName": "Тестовый",
+      "lastName": "Волонтер",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${KEYCLOAK_VOLUNTEER_PASSWORD}",
+          "temporary": false
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+[[runners]]
+  limit = 3
+  request_concurrency = 3
+  tls-ca-file = "/lab10.crt"
+  [runners.kubernetes]
+    namespace = "lab10-ci"
+    image = "python:3.12-slim"
+    cpu_request = "100m"
+    memory_request = "256Mi"
+    cpu_limit = "1"
+    memory_limit = "1Gi"
+    automount_service_account_token = false
+    poll_timeout = 360
+    [[runners.kubernetes.host_aliases]]
+      ip = "10.96.10.10"
+      hostnames = ["gitlab.local"]

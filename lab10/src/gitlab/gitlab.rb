@@ -1,20 +1,22 @@
-# Все секреты читаются из окружения контейнера; значения не хранятся в репозитории.
+require 'fileutils'
+
+trusted_certs = '/etc/gitlab/trusted-certs'
+FileUtils.mkdir_p(trusted_certs, mode: 0o755)
+FileUtils.install('/lab10.crt', File.join(trusted_certs, 'lab10.crt'), mode: 0o644)
+
 external_url 'https://gitlab.local'
-gitlab_rails['initial_root_password'] = ENV.fetch('GITLAB_ROOT_PASSWORD')
-
-# Registry слушает только внутреннюю сеть; внешний доступ идёт через отдельный nginx :5050.
-registry_external_url 'https://gitlab.local:5050'
-registry['registry_http_addr'] = '0.0.0.0:5000'
-registry_nginx['enable'] = false
-
 nginx['listen_port'] = 80
 nginx['listen_https'] = false
-nginx['redirect_http_to_https'] = false
+letsencrypt['enable'] = false
 
-gitlab_rails['gitlab_shell_ssh_port'] = ENV.fetch('GITLAB_SSH_PORT', '2222').to_i
-gitlab_rails['trusted_proxies'] = ['172.31.10.0/24']
+registry_external_url 'https://registry.local'
+registry_nginx['listen_port'] = 5050
+registry_nginx['listen_https'] = false
 
-# OIDC: GitLab обращается к Keycloak по Docker DNS alias keycloak.local.
+puma['worker_processes'] = 2
+sidekiq['concurrency'] = 10
+prometheus_monitoring['enable'] = false
+
 gitlab_rails['omniauth_enabled'] = true
 gitlab_rails['omniauth_allow_single_sign_on'] = ['openid_connect']
 gitlab_rails['omniauth_block_auto_created_users'] = false
@@ -22,35 +24,21 @@ gitlab_rails['omniauth_auto_link_user'] = ['openid_connect']
 gitlab_rails['omniauth_providers'] = [
   {
     name: 'openid_connect',
-    label: 'Войти через Keycloak',
+    label: 'Keycloak',
     args: {
       name: 'openid_connect',
-      scope: ['openid', 'profile', 'email'],
+      scope: %w[openid profile email],
       response_type: 'code',
-      issuer: 'http://keycloak.local:8081/realms/volunteer',
+      issuer: 'https://keycloak.local/realms/volunteer',
       discovery: true,
-      client_auth_method: 'query',
-      uid_field: 'preferred_username',
+      client_auth_method: 'basic',
+      uid_field: 'sub',
       pkce: true,
       client_options: {
         identifier: 'gitlab',
-        secret: ENV.fetch('KEYCLOAK_GITLAB_CLIENT_SECRET'),
+        secret: ENV.fetch('GITLAB_OIDC_SECRET'),
         redirect_uri: 'https://gitlab.local/users/auth/openid_connect/callback'
       }
     }
   }
 ]
-
-# Встроенные метрики GitLab не используются в этой работе: мониторится nginx-рубеж.
-prometheus_monitoring['enable'] = false
-gitlab_exporter['enable'] = false
-
-gitlab_rails['gitlab_default_projects_features_container_registry'] = true
-gitlab_rails['gitlab_default_projects_features_builds'] = true
-gitlab_rails['gitlab_signup_enabled'] = false
-gitlab_rails['gitlab_email_enabled'] = false
-
-# Ресурсосбережение для учебного стенда.
-puma['worker_processes'] = 2
-sidekiq['max_concurrency'] = 10
-gitaly['ruby_max_rss'] = 300_000_000

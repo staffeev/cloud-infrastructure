@@ -1,0 +1,117 @@
+{
+  "uid": "dobrye-ruki-nginx",
+  "title": "Добрые руки — Nginx edge",
+  "tags": [
+    "lab10",
+    "nginx",
+    "dobrye-ruki"
+  ],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "10s",
+  "time": {
+    "from": "now-15m",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Доступность экспортера",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "lab10-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 8,
+        "h": 6
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "up{job=\"nginx\"}",
+          "instant": true
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "HTTP-запросы в секунду",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "lab10-prometheus"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 0,
+        "w": 16,
+        "h": 6
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "rate(nginx_http_requests_total{job=\"nginx\"}[1m])",
+          "legendFormat": "req/s"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Активные соединения",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "lab10-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 6,
+        "w": 12,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "nginx_connections_active{job=\"nginx\"}",
+          "legendFormat": "active"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Состояния соединений",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "lab10-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 6,
+        "w": 12,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "nginx_connections_reading{job=\"nginx\"}",
+          "legendFormat": "reading"
+        },
+        {
+          "refId": "B",
+          "expr": "nginx_connections_writing{job=\"nginx\"}",
+          "legendFormat": "writing"
+        },
+        {
+          "refId": "C",
+          "expr": "nginx_connections_waiting{job=\"nginx\"}",
+          "legendFormat": "waiting"
+        }
+      ]
+    }
+  ]
+}

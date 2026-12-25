@@ -1,5 +1,8 @@
 .env
-src/nginx/certs/*
-!src/nginx/certs/.gitkeep
-src/k8s/generated/
+runtime/
 *.log
+__pycache__/
+.pytest_cache/
+.venv/
+.idea/
+.vscode/

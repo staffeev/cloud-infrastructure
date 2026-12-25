@@ -1,2 +1,88 @@
-include:
-  - local: '/src/ci/pipeline.yml'
+stages:
+  - verify
+  - package
+  - publish
+
+variables:
+  PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"
+  IMAGE_TAG: "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHA"
+  DEMO_JOB_SECONDS: "25"
+
+cache:
+  key: "$CI_COMMIT_REF_SLUG"
+  paths:
+    - .cache/pip/
+
+.dynamic-python:
+  stage: verify
+  image: python:3.12-slim
+  tags: ["dobrye-ruki-kubernetes"]
+  before_script:
+    - cd "$CI_PROJECT_DIR/src/service"
+    - pip install --cache-dir "$PIP_CACHE_DIR" -r requirements.txt
+    - sleep "$DEMO_JOB_SECONDS"
+
+api-tests:
+  extends: .dynamic-python
+  script:
+    - pytest -v
+
+api-compile:
+  extends: .dynamic-python
+  script:
+    - python -m compileall -q main.py tests
+    - python -c "from main import app; print(app.title)"
+
+api-contract-check:
+  extends: .dynamic-python
+  script:
+    - |
+      python - <<'PY'
+      from main import app
+      paths = app.openapi()["paths"]
+      required = ["/healthz", "/api/requests", "/api/events", "/api/assignments"]
+      missing = [path for path in required if path not in paths]
+      assert not missing, f"Missing API paths: {missing}"
+      print("OpenAPI contract OK")
+      PY
+
+docker-build:
+  stage: package
+  image: docker:28.5.2-cli
+  tags: ["dobrye-ruki-docker"]
+  services:
+    - name: docker:28.5.2-dind
+      alias: docker
+  variables:
+    DOCKER_HOST: "tcp://docker:2375"
+    DOCKER_TLS_CERTDIR: ""
+    DOCKER_TLS_VERIFY: ""
+    DOCKER_DRIVER: overlay2
+  script:
+    - export DOCKER_CONFIG="$(mktemp -d)"
+    - trap 'rm -rf "$DOCKER_CONFIG"' EXIT
+    - docker info
+    - printf '%s' "$CI_REGISTRY_PASSWORD" | docker login --username "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
+    - docker build --pull --label "org.opencontainers.image.revision=$CI_COMMIT_SHA" -t "$IMAGE_TAG" src/service
+    - docker push "$IMAGE_TAG"
+
+publish-image:
+  stage: publish
+  image: docker:28.5.2-cli
+  tags: ["dobrye-ruki-docker"]
+  services:
+    - name: docker:28.5.2-dind
+      alias: docker
+  variables:
+    DOCKER_HOST: "tcp://docker:2375"
+    DOCKER_TLS_CERTDIR: ""
+    DOCKER_TLS_VERIFY: ""
+    DOCKER_DRIVER: overlay2
+  needs: ["docker-build"]
+  script:
+    - export DOCKER_CONFIG="$(mktemp -d)"
+    - trap 'rm -rf "$DOCKER_CONFIG"' EXIT
+    - printf '%s' "$CI_REGISTRY_PASSWORD" | docker login --username "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
+    - docker pull "$IMAGE_TAG"
+    - docker tag "$IMAGE_TAG" "$CI_REGISTRY_IMAGE:latest"
+    - docker push "$CI_REGISTRY_IMAGE:latest"

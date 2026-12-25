@@ -1,0 +1,27 @@
+groups:
+  - name: dobroe-ruki-nginx
+    rules:
+      - alert: NginxExporterUnavailable
+        expr: up{job="nginx"} == 0 or absent(up{job="nginx"})
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Нет метрик Nginx"
+          description: "Prometheus не получает метрики экспортера Nginx. Проверь nginx и nginx-exporter."
+      - alert: NginxHighRequestRate
+        expr: rate(nginx_http_requests_total{job="nginx"}[1m]) > 25
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Высокая частота запросов к Nginx"
+          description: "Частота превышает 25 запросов/с две минуты; возможен всплеск нагрузки или сканирование."
+      - alert: NginxHighActiveConnections
+        expr: nginx_connections_active{job="nginx"} > 100
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Слишком много активных соединений Nginx"
+          description: "Более 100 активных соединений две минуты; возможна перегрузка рубежа."
